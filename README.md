@@ -43,7 +43,7 @@
 后端在同一个仓库的 `main` 分支：
 
 ```bash
-git clone -b main https://github.com/xiezhoukf224/xtc-xzJE.git JZClientForNode
+git clone -b main https://github.com/xiezhoukf224/xtc-xzJZ.git JZClientForNode
 cd JZClientForNode
 node bin/webui.js --host 127.0.0.1 --port 8787
 ```
@@ -58,7 +58,7 @@ WebUI 已启动：http://127.0.0.1:8787
 ### 2. 构建本前端
 
 ```bash
-git clone -b webui https://github.com/xiezhoukf224/xtc-xzJE.git JZClientForNode-webui
+git clone -b webui https://github.com/xiezhoukf224/xtc-xzJZ.git JZClientForNode-webui
 cd JZClientForNode-webui/frontend
 npm install
 npm run build
