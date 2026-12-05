@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Image, Link2, Moon, RefreshCw, Sun, Upload } from 'lucide-react';
+import { Image, Link2, Moon, RefreshCw, Sun, Type, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api, post } from '../../lib/api';
 import { useResource } from '../../lib/hooks';
@@ -41,10 +41,14 @@ export function LinksPanel() {
 export function AppearancePanel() {
   const { theme, setTheme } = useApp();
   const resource = useResource(() => api('/api/ui/background'));
+  const fontResource = useResource(() => api('/api/ui/font'));
   const data: any = resource.data;
+  const fontData: any = fontResource.data;
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fontBusy, setFontBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const fontInput = useRef<HTMLInputElement>(null);
   const save = async (background: string | null) => {
     setBusy(true);
     try {
@@ -65,12 +69,51 @@ export function AppearancePanel() {
     } catch (error: any) { toast(error.message || '上传失败', 'error'); }
     finally { setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
   };
-  return <div className="integration-appearance-layout"><Card title="界面主题" className="integration-theme-card" description="默认使用深色，也可以切换到浅色。">
+  const clearFont = async () => {
+    setFontBusy(true);
+    try {
+      await api('/api/ui/font', { method: 'DELETE' });
+      window.dispatchEvent(new CustomEvent('jz:font', { detail: null }));
+      await fontResource.reload();
+      toast('已恢复默认字体', 'success');
+    } catch (error: any) { toast(error.message || '操作失败', 'error'); }
+    finally { setFontBusy(false); }
+  };
+
+  const uploadFont = async (file?: File) => {
+    if (!file) return;
+    if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) { toast('请选择 ttf / otf / woff / woff2 字体文件', 'error'); return; }
+    if (file.size > 12 * 1024 * 1024) { toast('字体文件请控制在 12 MB 以内', 'error'); return; }
+    setFontBusy(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('无法读取字体文件'));
+        reader.readAsDataURL(file);
+      });
+      const result: any = await post('/api/ui/font', { data: dataUrl, name: file.name.replace(/\.[^.]+$/, '') });
+      window.dispatchEvent(new CustomEvent('jz:font', { detail: result.font }));
+      await fontResource.reload();
+      toast('字体已更新', 'success');
+    } catch (error: any) { toast(error.message || '导入失败', 'error'); }
+    finally { setFontBusy(false); if (fontInput.current) fontInput.current.value = ''; }
+  };
+
+  return <div className="integration-appearance-layout"><Card title="界面主题" className="integration-theme-card" description="黑白毛玻璃风格，深色 / 浅色两套。">
     <div className="integration-theme-options" role="group" aria-label="界面主题">
       <Button variant="ghost" size="icon" aria-label="深色主题" title="深色主题" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><Moon size={19} aria-hidden="true" /></Button>
       <Button variant="ghost" size="icon" aria-label="浅色主题" title="浅色主题" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><Sun size={19} aria-hidden="true" /></Button>
     </div>
   </Card>
+    <Card title="自定义字体" className="integration-background-card" description="默认使用系统字体，也可以导入自己的字体包（ttf / otf / woff / woff2）。" action={<span className="integration-card-icon"><Type size={22} aria-hidden="true" /></span>}>
+      {fontResource.loading && !fontData ? <LoadingState /> : fontResource.error ? <ErrorState error={fontResource.error} onRetry={fontResource.reload} /> : <>
+        <StatusRow label="当前字体">{fontData?.font?.name || '系统默认字体'}</StatusRow>
+        <div className="action-row"><Button type="button" disabled={fontBusy} onClick={() => fontInput.current?.click()}><Upload size={16} />{fontBusy ? '导入中…' : '导入字体包'}</Button><Button type="button" variant="ghost" disabled={fontBusy || !fontData?.font} onClick={clearFont}>恢复默认字体</Button></div>
+        <input ref={fontInput} type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={(event) => uploadFont(event.target.files?.[0])} />
+        <p className="muted integration-note">字体文件保存在当前服务上，所有设备共用；单个文件不超过 12 MB。</p>
+      </>}
+    </Card>
     <Card title="自定义背景" className="integration-background-card" description="使用图片地址或上传本地图片，设置会保存到当前服务。" action={<span className="integration-card-icon"><Image size={22} aria-hidden="true" /></span>}>
       {resource.loading && !data ? <LoadingState /> : resource.error ? <ErrorState error={resource.error} onRetry={resource.reload} /> : <>
         <StatusRow label="当前背景">{data?.background ? String(data.background).startsWith('data:') ? '上传的图片' : '图片地址' : '默认背景'}</StatusRow>

@@ -27,6 +27,29 @@ function applyBackground(value: any) {
   document.body.classList.toggle('custom-background', !!background);
 }
 
+// 用户自己导入的字体：注入 @font-face，并把 --jz-font 指向它。
+// 没导入时就用系统默认字体（PingFang SC / 微软雅黑 / Segoe UI），
+// 项目自带的猫书字体已经从这个版本里去掉了。
+const SYSTEM_FONT = '"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,-apple-system,"Noto Sans SC",sans-serif';
+function applyFont(value: any) {
+  const url = typeof value === 'string' ? value : value?.url;
+  let style = document.getElementById('jz-user-font') as HTMLStyleElement | null;
+  if (!url) {
+    if (style) style.remove();
+    document.documentElement.style.removeProperty('--jz-font');
+    document.body.classList.remove('custom-font');
+    return;
+  }
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'jz-user-font';
+    document.head.appendChild(style);
+  }
+  style.textContent = `@font-face{font-family:'JZUserFont';src:url(${JSON.stringify(url)});font-display:swap}`;
+  document.documentElement.style.setProperty('--jz-font', `'JZUserFont',${SYSTEM_FONT}`);
+  document.body.classList.add('custom-font');
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [route, setRoute] = useState(readRoute);
   const [watches, setWatches] = useState<any[]>([]);
@@ -103,13 +126,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshWatches]);
 
   const refreshSupportingData = useCallback(async () => {
-    const results = await Promise.allSettled([api('/api/plugins'), api('/api/ui/background')]);
+    const results = await Promise.allSettled([api('/api/plugins'), api('/api/ui/background'), api('/api/ui/font')]);
     if (!mounted.current) return;
     if (results[0].status === 'fulfilled') {
       setPlugins(results[0].value?.list || []);
       setPluginsEnabled(results[0].value?.enabled !== false);
     }
     if (results[1].status === 'fulfilled') applyBackground(results[1].value?.background);
+    if (results[2].status === 'fulfilled') applyFont(results[2].value?.font);
   }, []);
   const refreshAll = useCallback(async () => {
     await Promise.allSettled([refreshWatches(), refreshSupportingData()]);
@@ -135,11 +159,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171820' : '#f5f5fa');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#050507' : '#f4f4f6');
     window.dispatchEvent(new CustomEvent('jz:theme', { detail: theme }));
     save('jz_theme', theme);
   }, [theme]);
   useEffect(() => { const handler = (event: Event) => applyBackground((event as CustomEvent).detail); window.addEventListener('jz:background', handler); return () => window.removeEventListener('jz:background', handler); }, []);
+  useEffect(() => { const handler = (event: Event) => applyFont((event as CustomEvent).detail); window.addEventListener('jz:font', handler); return () => window.removeEventListener('jz:font', handler); }, []);
   useEffect(() => {
     if (!watchId || !account.loggedIn) return;
     const ac = new AbortController();

@@ -1,24 +1,24 @@
 /* Shared Material Design 3 roles, taken from the accepted watch dashboard. */
 :root {
-  --md-primary: #515d98;
-  --md-on-primary: #fff;
-  --md-primary-container: #e4e7fa;
-  --md-on-primary-container: #343f75;
-  --md-surface: #f5f5fa;
-  --md-container: #ebeaf3;
-  --md-container-low: #fff;
-  --md-container-high: #e2e2ed;
-  --md-on-surface: #272936;
-  --md-on-surface-variant: #626477;
-  --md-outline: #dcdde7;
-  --md-outline-variant: #e5e5ed;
-  --md-secondary-container: #e3f0e9;
-  --md-on-secondary-container: #336449;
-  --md-warning-container: #f9edce;
-  --md-on-warning-container: #75520b;
-  --md-error: #a5323e;
-  --md-error-container: #fce7e9;
-  --md-on-error-container: #8e2734;
+  --md-primary: #0b0b0d;
+  --md-on-primary: #ffffff;
+  --md-primary-container: rgba(0, 0, 0, .07);
+  --md-on-primary-container: #0b0b0d;
+  --md-surface: #f4f4f6;
+  --md-container: rgba(0, 0, 0, .05);
+  --md-container-low: rgba(255, 255, 255, .62);
+  --md-container-high: rgba(0, 0, 0, .08);
+  --md-on-surface: #0b0b0d;
+  --md-on-surface-variant: #6e6e76;
+  --md-outline: rgba(0, 0, 0, .10);
+  --md-outline-variant: rgba(0, 0, 0, .06);
+  --md-secondary-container: rgba(0, 0, 0, .06);
+  --md-on-secondary-container: #2a2a2e;
+  --md-warning-container: #f3e6c8;
+  --md-on-warning-container: #6b4a08;
+  --md-error: #b3253a;
+  --md-error-container: #f7dfe2;
+  --md-on-error-container: #7d1b28;
   --background: var(--md-surface);
   --foreground: var(--md-on-surface);
   --card: var(--md-container-low);
@@ -37,32 +37,32 @@
   --shadow: 0 8px 24px #20243d12, 0 2px 6px #20243d08;
   --radius: 16px;
   color-scheme: light;
-  font-family: JZCatBook, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family:var(--jz-font);
   font-size: 17px;
   line-height: 1.6;
 }
 
 :root[data-theme=dark] {
-  --md-primary: #bac3ff;
-  --md-on-primary: #232e62;
-  --md-primary-container: #333d69;
-  --md-on-primary-container: #e1e5ff;
-  --md-surface: #171820;
-  --md-container: #292b38;
-  --md-container-low: #22232e;
-  --md-container-high: #353746;
-  --md-on-surface: #e9e9f2;
-  --md-on-surface-variant: #b4b6ca;
-  --md-outline: #3d4051;
-  --md-outline-variant: #323543;
-  --md-secondary-container: #283e33;
-  --md-on-secondary-container: #abd9be;
-  --md-warning-container: #493b20;
-  --md-on-warning-container: #f0ce86;
-  --md-error: #ffb2ba;
-  --md-error-container: #4b2930;
-  --md-on-error-container: #ffbdc4;
-  --shadow: 0 8px 24px #0003, 0 2px 6px #0002;
+  --md-primary: #ffffff;
+  --md-on-primary: #0b0b0d;
+  --md-primary-container: rgba(255, 255, 255, .12);
+  --md-on-primary-container: #ffffff;
+  --md-surface: #050507;
+  --md-container: rgba(255, 255, 255, .06);
+  --md-container-low: rgba(22, 22, 27, .62);
+  --md-container-high: rgba(255, 255, 255, .10);
+  --md-on-surface: #f7f7f9;
+  --md-on-surface-variant: #a2a2ac;
+  --md-outline: rgba(255, 255, 255, .12);
+  --md-outline-variant: rgba(255, 255, 255, .07);
+  --md-secondary-container: rgba(255, 255, 255, .08);
+  --md-on-secondary-container: #cfcfd6;
+  --md-warning-container: #3a2f18;
+  --md-on-warning-container: #e8c98a;
+  --md-error: #ff7f8c;
+  --md-error-container: #3a1d22;
+  --md-on-error-container: #ffb3bb;
+  --shadow: 0 24px 60px rgba(0, 0, 0, .55);
   color-scheme: dark;
 }
 

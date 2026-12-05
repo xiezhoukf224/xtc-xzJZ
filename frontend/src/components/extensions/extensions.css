@@ -81,8 +81,8 @@
 .extension-log-tag { display: inline-block; min-width: 40px; font-size: 12px; font-weight: 600; color: var(--md-on-surface-variant); }
 .extension-log-category { color: var(--md-on-surface-variant); font-size: 12px; overflow-wrap: anywhere; }
 .extension-log-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.extension-log-body .empty-state { min-height: 290px; font-family: JZCatBook, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
-.extension-log-body .loading-state { min-height: 220px; font-family: JZCatBook, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
+.extension-log-body .empty-state { min-height: 290px; font-family:var(--jz-font); }
+.extension-log-body .loading-state { min-height: 220px; font-family:var(--jz-font); }
 .log-warn .extension-log-tag { color: var(--md-on-warning-container); }
 .log-error .extension-log-tag { color: var(--danger); }
 .log-api .extension-log-tag { color: var(--md-on-secondary-container); }

@@ -1779,7 +1779,10 @@
       wasVisible = true;
     }
 
-    setInterval(poll, 1500);
+    // 走公网隧道时一个请求要 1~2 秒，1.5 秒轮询等于把隧道占满，整站都跟着变慢。
+    // 改成 5 秒一次，且页面不可见时完全不轮询（切回来时补一次）。
+    setInterval(function () { if (!document.hidden) poll(); }, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
     poll();
   }
 

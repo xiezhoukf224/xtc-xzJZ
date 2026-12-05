@@ -32,6 +32,12 @@ export default function AccountPage() {
   const [configOpen, setConfigOpen] = useState(false);
   const [configuration, setConfiguration] = useState<any>(null);
   const [configError, setConfigError] = useState('');
+  const [smsAccount, setSmsAccount] = useState('');
+  const [smsCode, setSmsCode] = useState('');
+  const [smsBusy, setSmsBusy] = useState('');
+  const [smsCountdown, setSmsCountdown] = useState(0);
+  const [smsError, setSmsError] = useState('');
+  const [captchaCfg, setCaptchaCfg] = useState<{ enabled: boolean; id: string; param: string }>({ enabled: false, id: '', param: 'validate' });
   const passwordId = useId();
   const loginErrorId = useId();
   const verificationCredentials = useRef({ account: '', password: '' });
@@ -60,6 +66,16 @@ export default function AccountPage() {
     return () => { mounted.current = false; verificationCredentials.current = { account: '', password: '' }; };
   }, []);
   useEffect(() => { if (account.userName) setUserName(account.userName); }, [account.userName]);
+  useEffect(() => {
+    let alive = true;
+    api('/api/account/captcha').then((cfg: any) => { if (alive && cfg) setCaptchaCfg({ enabled: !!cfg.enabled, id: String(cfg.id || ''), param: String(cfg.param || 'validate') }); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!smsCountdown) return;
+    const timer = setTimeout(() => setSmsCountdown(value => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [smsCountdown]);
 
   function clearChallenge() {
     verificationRequest.current++;
@@ -124,8 +140,38 @@ export default function AccountPage() {
     finally { if (mounted.current) setBusy(''); }
   }
 
-  async function verify(event: React.FormEvent) {
+  async function sendSmsCode() {
+    const name = (smsAccount || userName).trim();
+    if (!/^1\d{10}$/.test(name)) { setSmsError('请输入 11 位手机号。'); return; }
+    setSmsBusy('send'); setSmsError('');
+    try {
+      // 小天才发码前要过网易易盾滑块：配置了 captcha.id 就先弹滑块拿 validate
+      let captchaValidate = '';
+      if (captchaCfg.enabled && captchaCfg.id) {
+        captchaValidate = await requestCaptchaValidate(captchaCfg.id);
+      }
+      await post('/api/account/sms-code', { account: name, captchaValidate });
+      toast('验证码已发送');
+      setSmsCountdown(60);
+    } catch (error: any) { if (mounted.current) setSmsError(error.message); }
+    finally { if (mounted.current) setSmsBusy(''); }
+  }
+
+  async function smsLogin(event: React.FormEvent) {
     event.preventDefault();
+    const name = (smsAccount || userName).trim();
+    const code = smsCode.trim();
+    if (!/^1\d{10}$/.test(name)) { setSmsError('请输入 11 位手机号。'); return; }
+    if (!code) { setSmsError('请输入短信验证码。'); return; }
+    setSmsBusy('login'); setSmsError('');
+    try {
+      await post('/api/account/sms-login', { account: name, code });
+      if (mounted.current) await loginComplete();
+    } catch (error: any) { if (mounted.current) setSmsError(error.message); }
+    finally { if (mounted.current) setSmsBusy(''); }
+  }
+
+  async function verify(event: React.FormEvent) {    event.preventDefault();
     if (!questionId || !answer.trim()) { setVerifyError('请选择密保问题并填写答案。'); return; }
     setBusy('verify'); setVerifyError('');
     try {
@@ -184,7 +230,7 @@ export default function AccountPage() {
               <div><dt>authId</dt><dd className="mono">{account.authId || '—'}</dd></div>
               <div><dt>mobileId</dt><dd className="mono">{account.mobileId || '—'}</dd></div>
             </dl>
-            <div className="account-management-actions"><Button variant="secondary" onClick={showConfig} disabled={!!busy}><FileJson size={19} aria-hidden="true" />查看配置</Button><Button variant="danger" onClick={() => setLogoutOpen(true)} disabled={!!busy}><LogOut size={19} aria-hidden="true" />退出登录</Button></div>
+            <div className="account-management-actions"><Button variant="secondary" onClick={showConfig} disabled={!!busy}><FileJson size={19} aria-hidden="true" />查看配置</Button><Button variant="danger" onClick={() => setLogoutOpen(true)} disabled={!!busy}><LogOut size={19} aria-hidden="true" />退出家长账号</Button></div>
             <Button variant="ghost" className="account-home-link" onClick={() => navigate('home')}>返回主页<ArrowRight size={18} aria-hidden="true" /></Button>
           </> : <ul className="account-benefits">
             {benefits.map(item => <li key={item.title}><span aria-hidden="true"><item.icon size={23} strokeWidth={1.7} /></span><div><strong>{item.title}</strong><p>{item.description}</p></div></li>)}
@@ -205,6 +251,14 @@ export default function AccountPage() {
           {loginError && <p role="alert" id={loginErrorId} className="account-form-error">{loginError}</p>}
           <Button type="submit" loading={busy === 'login'} disabled={!!busy} className="account-submit">{busy !== 'login' && <LogIn size={20} aria-hidden="true" />}{busy === 'login' ? '正在登录…' : account.loggedIn ? '登录并切换账号' : '登录家长账号'}</Button>
           <div className="account-login-note"><ShieldCheck size={21} strokeWidth={1.7} aria-hidden="true" /><p>首次在新设备登录时，可能需要回答账号的密保问题。验证通过后即可管理手表。</p></div>
+        </form>
+        <div className="account-login-divider" aria-hidden="true"><span>或使用短信验证码</span></div>
+        <form className="account-login-form" onSubmit={smsLogin}>
+          <Field label="手机号"><Input value={smsAccount || userName} onChange={event => setSmsAccount(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="输入家长手机号" disabled={!!smsBusy} aria-invalid={!!smsError} /></Field>
+          <div className="field"><label className="field-label">短信验证码</label><div className="account-password"><Input value={smsCode} onChange={event => setSmsCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" disabled={!!smsBusy} aria-invalid={!!smsError} /><Button type="button" variant="ghost" onClick={sendSmsCode} loading={smsBusy === 'send'} disabled={!!smsBusy || smsCountdown > 0}>{smsCountdown > 0 ? `${smsCountdown}s 后重发` : '获取验证码'}</Button></div></div>
+          {smsError && <p role="alert" className="account-form-error">{smsError}</p>}
+          <Button type="submit" loading={smsBusy === 'login'} disabled={!!smsBusy} className="account-submit">{smsBusy !== 'login' && <LogIn size={20} aria-hidden="true" />}{smsBusy === 'login' ? '正在登录…' : '用验证码登录'}</Button>
+          <div className="account-login-note"><ShieldCheck size={21} strokeWidth={1.7} aria-hidden="true" /><p>验证码有效期约 5 分钟。如果「获取验证码」一直转圈（人机验证加载不出来），可以先用手机上的小天才 App 点一次「获取验证码」，把收到的短信验证码填到这里登录。</p></div>
         </form>
       </Card>
     </div>}
@@ -234,8 +288,80 @@ export default function AccountPage() {
   </div>;
 }
 
-function openLoginBridge(state: string) {
-  const params = new URLSearchParams({ state });
+// ===== 网易易盾滑块 =====
+// 小天才在「发短信验证码」前强制人机验证。这里用易盾官方网页版 SDK，
+// captchaId 必须和官方 App 一致（从抓包里 cstaticdun.126.net 的 URL 参数拿）。
+let yidunLoader: Promise<any> | null = null;
+
+// 易盾 SDK 内部会用 http://c.dun.163.com 拉配置；我们的站点是 https，
+// 浏览器会按混合内容直接拦掉，表现就是「永远转圈、没有任何报错」。
+// 这里在加载 SDK 前把 script.src 的 http 改写成 https（该域名支持 https）。
+function installHttpsRewrite() {
+  const w = window as any;
+  if (w.__jzHttpsRewrite) return;
+  w.__jzHttpsRewrite = true;
+  const origCreate = document.createElement.bind(document);
+  (document as any).createElement = function (tag: string) {
+    const el = origCreate(tag);
+    if (String(tag).toLowerCase() === 'script') {
+      let value = '';
+      Object.defineProperty(el, 'src', {
+        configurable: true,
+        get: () => value,
+        set: (v: string) => {
+          value = String(v).replace(/^http:\/\/(c\.dun\.163\.com|cstaticdun[^/]*)/i, 'https://$1');
+          el.setAttribute('src', value);
+        },
+      });
+    }
+    return el;
+  };
+}
+
+function loadYidun(): Promise<any> {
+  const w = window as any;
+  if (typeof w.initNECaptcha === 'function') return Promise.resolve(w.initNECaptcha);
+  if (yidunLoader) return yidunLoader;
+  installHttpsRewrite();
+  yidunLoader = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cstaticdun.126.net/load.min.js';
+    script.async = true;
+    script.onload = () => (typeof w.initNECaptcha === 'function' ? resolve(w.initNECaptcha) : reject(new Error('易盾验证脚本加载异常')));
+    script.onerror = () => reject(new Error('易盾验证脚本加载失败（网络被拦截？）'));
+    document.head.appendChild(script);
+  });
+  return yidunLoader;
+}
+
+async function requestCaptchaValidate(captchaId: string): Promise<string> {
+  const init = await loadYidun();
+  return new Promise<string>((resolve, reject) => {
+    let done = false;
+    const finish = (fn: () => void) => { if (!done) { done = true; clearTimeout(timer); fn(); } };
+    const timer = setTimeout(() => finish(() => reject(new Error('人机验证加载超时（15 秒内没响应），请重试或改用密码登录'))), 15000);
+    try {
+      init(
+        {
+          captchaId,
+          mode: 'popup',
+          protocol: 'https',
+          width: '320px',
+          lang: 'zh-CN',
+          onVerify: (err: any, validate: string) => {
+            if (err) { finish(() => reject(new Error((err && err.message) || '人机验证未通过'))); return; }
+            finish(() => resolve(validate));
+          },
+          onClose: () => finish(() => reject(new Error('已取消人机验证'))),
+        },
+        (instance: any) => { if (instance && typeof instance.popUp === 'function') instance.popUp(); },
+        (err: any) => finish(() => reject(new Error((err && err.message) || '人机验证初始化失败'))),
+      );
+    } catch (e: any) { finish(() => reject(new Error((e && e.message) || '人机验证初始化失败'))); }
+  });
+}
+
+function openLoginBridge(state: string) {  const params = new URLSearchParams({ state });
   const url = `jzloginbridge://authorize?${params.toString()}`;
   try {
     const anchor = document.createElement('a');

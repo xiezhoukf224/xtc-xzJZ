@@ -2,8 +2,8 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { Activity, ArrowLeft, ArrowRight, ChevronUp, Grid2X2, Home, List, MapPin, MessageCircle, Moon, Puzzle, RefreshCw, ShieldCheck, Sun, UserRound, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { layoutRect, layoutViewport } from './lib/displayScale';
-import { api, post } from './lib/api';
-import { Button, EmptyState, ErrorState, Field, Input, LoadingState, ToastHost, toast } from './components/ui';
+import { api } from './lib/api';
+import { Button, EmptyState, ErrorState, LoadingState, ToastHost, toast } from './components/ui';
 import CloudUpdate from './components/CloudUpdate';
 import { useSlidingIndicator } from './components/useSlidingIndicator';
 import HomePage from './pages/HomePage';
@@ -138,7 +138,7 @@ function Shell() {
       {tokenInvalid && page !== 'account' && <div className="inline-notice" role="alert"><ShieldCheck size={18} /><span>家长账号登录已失效，请重新登录。</span><Button variant="secondary" size="sm" onClick={() => navigate('account')}>重新登录</Button></div>}
       {watchError && account.loggedIn && !tokenInvalid && <div className="inline-notice"><Activity size={18} /><span>手表列表暂未更新：{watchError}</span><Button variant="ghost" size="sm" onClick={refresh}>重试</Button></div>}
       <div className="route-transition" key={pageIdentity}><PageBoundary key={boundaryIdentity}><RouteView /></PageBoundary></div>
-      <footer className="app-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />powered by <a href="https://github.com/laolibuhuifei" target="_blank" rel="noopener noreferrer">laolibuhuifei</a></span></footer>
+      <footer className="app-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />BY:laolibuhuifei-xiezhou</span></footer>
     </main>
     <nav ref={dock} className="floating-dock" aria-label="主导航"><span className="selection-indicator" ref={dockIndicator} aria-hidden="true" />{visibleEntries.map(item => <button type="button" className={`dock-item ${item.pluginId ? 'dock-plugin-app' : ''} ${selected === item.key ? 'active' : ''}`} data-nav-value={item.key} key={item.key} aria-current={selected === item.key ? 'page' : undefined} title={item.title} onClick={() => navigate(item.page, item.pluginId ? { id: item.pluginId } : undefined)}><item.icon size={21} strokeWidth={1.7} /><span className="navigation-entry-label"><span className="navigation-entry-title">{item.title}</span>{item.pluginId && <span className="navigation-plugin-badge">插件</span>}</span></button>)}{mobileOverflow && <Button ref={moreTrigger} variant="ghost" className={`dock-item dock-more ${overflowSelected ? 'active' : ''}`} data-nav-value="overflow" popoverTarget={moreId} aria-label={overflowSelected ? `更多板块，当前${selectedTitle}` : '展开更多板块'} aria-haspopup="dialog" aria-controls={moreId} aria-expanded={expanded} aria-current={overflowSelected ? 'true' : undefined}><ChevronUp size={21} strokeWidth={1.7} aria-hidden="true" /><span>更多</span></Button>}</nav>
     {mobileOverflow && <div ref={morePanel} id={moreId} popover="auto" className="nav-more-popover" role="dialog" aria-modal="false" aria-labelledby={moreHeadingId} tabIndex={-1}
@@ -163,28 +163,45 @@ function Shell() {
   </div>;
 }
 export default function App() {
-  const [authed, setAuthed] = useState<boolean | null>(null);
-  const [token, setToken] = useState('');
-  const [error, setError] = useState(location.search.includes('auth=fail') ? '访问链接已失效，请输入访问令牌。' : '');
-  const [busy, setBusy] = useState(false);
-  const [gateDark, setGateDark] = useState(document.documentElement.dataset.theme !== 'light');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unauthorized' | 'offline'>('loading');
+  const [error, setError] = useState('');
+
   useEffect(() => {
     const ac = new AbortController();
-    api('/api/auth/status', { signal: ac.signal, timeoutMs: 8000 }).then(data => { if (!ac.signal.aborted) setAuthed(!!data.authed); }).catch(e => { if (!ac.signal.aborted) { setError(e.message); setAuthed(false); } });
-    const unauthorized = () => { setAuthed(false); setError('访问令牌已失效，请重新验证。'); };
+    api('/api/auth/status', { signal: ac.signal, timeoutMs: 8000 })
+      .then(data => { if (!ac.signal.aborted) setStatus(data.authed ? 'ready' : 'unauthorized'); })
+      .catch(e => { if (!ac.signal.aborted) { setError(e.message); setStatus('offline'); } });
+    const unauthorized = () => setStatus('unauthorized');
     window.addEventListener('jz:unauthorized', unauthorized);
     return () => { ac.abort(); window.removeEventListener('jz:unauthorized', unauthorized); };
   }, []);
-  useEffect(() => { if (!authed) document.title = `${authed === null ? '正在连接' : '访问验证'} · JZClientForNode`; }, [authed]);
-  async function unlock(event: React.FormEvent) {
-    event.preventDefault(); if (!token.trim()) { setError('请输入访问令牌'); return; }
-    setBusy(true); setError('');
-    try { await post('/api/auth/login', { token: token.trim() }); setToken(''); setAuthed(true); }
-    catch (e: any) { setError(e.message); } finally { setBusy(false); }
-  }
-  return <><ToastHost />{authed === null ? <div className="boot-screen"><img className="boot-brand-image" src="/assets/icon.png" alt="" width="56" height="56" /><LoadingState text="正在连接本地服务…" /></div> : authed ? <AppProvider><Shell /></AppProvider> : <div className="auth-page">
-    <button type="button" className="auth-theme button button-ghost button-icon" aria-label={`切换为${gateDark ? '浅色' : '深色'}主题`} onClick={() => { const dark = !gateDark; setGateDark(dark); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171820' : '#f5f5fa'); window.dispatchEvent(new CustomEvent('jz:theme', { detail: dark ? 'dark' : 'light' })); try { localStorage.setItem('jz_theme', dark ? 'dark' : 'light'); } catch {} }}>{gateDark ? <Sun size={20} /> : <Moon size={20} />}</button>
+
+  useEffect(() => {
+    document.title = (status === 'ready' ? '主页' : '连接本地服务') + ' · JZClientForNode';
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('token') && !url.searchParams.has('ticket')) return;
+    url.searchParams.delete('token');
+    url.searchParams.delete('ticket');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+  }, [status]);
+
+  if (status === 'loading') return <div className="boot-screen"><img className="boot-brand-image" src="/assets/icon.png" alt="" width="56" height="56" /><LoadingState text="正在连接本地服务…" /></div>;
+  if (status === 'ready') return <><ToastHost /><AppProvider><Shell /></AppProvider></>;
+
+  const unauthorized = status === 'unauthorized';
+  return <div className="auth-page">
     <div className="auth-brand"><img className="auth-brand-image" src="/assets/icon.png" alt="" width="48" height="48" /><span>JZClientForNode</span></div>
-    <section className="auth-card" aria-labelledby="auth-heading"><div className="auth-card-heading"><span className="auth-access-icon"><ShieldCheck size={27} aria-hidden="true" /></span><h1 id="auth-heading">连接你的面板</h1><p>验证访问令牌后，查看手表与管理服务。</p></div><form onSubmit={unlock} noValidate><Field label="访问令牌"><Input type="password" value={token} onChange={event => setToken(event.target.value)} placeholder="输入面板访问令牌" autoComplete="off" autoFocus required disabled={busy} aria-invalid={!!error} aria-describedby={error ? 'auth-token-error' : 'auth-token-note'} /></Field>{error && <p id="auth-token-error" className="field-error" role="alert">{error}</p>}<Button type="submit" loading={busy} aria-busy={busy}>进入面板 <ArrowRight size={17} aria-hidden="true" /></Button></form><p id="auth-token-note" className="auth-note">使用此面板的访问令牌验证身份。家长账号可在进入后登录。</p></section><footer className="app-footer auth-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />powered by <a href="https://github.com/laolibuhuifei" target="_blank" rel="noopener noreferrer">laolibuhuifei</a></span></footer>
-  </div>}</>;
+    <section className="auth-card" aria-labelledby="local-heading">
+      <div className="auth-card-heading"><span className="auth-access-icon"><ShieldCheck size={27} aria-hidden="true" /></span><h1 id="local-heading">连接本地服务</h1><p>{unauthorized ? '本机服务已启用访问令牌。' : '暂时连不上本机服务。'}</p></div>
+      {unauthorized
+        ? <p className="muted">请用启动后端时终端打印的、带 <code>?token=...</code> 的地址打开本页面；也可以把本地 <code>webui.token</code> 改成你记得的值后重启后端。</p>
+        : <p className="muted">请先在电脑上启动 JZClientForNode 本地后端（默认 <code>http://127.0.0.1:8787</code>），再刷新本页。{error && <><br /><span className="field-error">{error}</span></>}</p>}
+      <Button onClick={() => location.reload()}>重新连接</Button>
+    </section>
+    <footer className="app-footer auth-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />BY:laolibuhuifei-xiezhou</span></footer>
+  </div>;
 }

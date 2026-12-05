@@ -1,4 +1,4 @@
-export type ApiOptions = Omit<RequestInit, 'body'> & { body?: any; timeoutMs?: number; timeout?: number };
+export type ApiOptions = Omit<RequestInit, 'body'> & { body?: any; timeoutMs?: number; timeout?: number; silent401?: boolean };
 
 export class ApiError extends Error {
   status: number;
@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T = any>(url: string, options: ApiOptions = {}): Promise<T> {
-  const { timeoutMs = options.timeout ?? 30000, timeout, body, signal, ...rest } = options;
+  const { timeoutMs = options.timeout ?? 30000, timeout, body, signal, silent401 = false, ...rest } = options;
   const controller = new AbortController();
   let timedOut = false;
   const abort = () => controller.abort(signal?.reason);
@@ -31,7 +31,7 @@ export async function api<T = any>(url: string, options: ApiOptions = {}): Promi
     let result: any;
     try { result = await response.json(); }
     catch { throw new ApiError(`服务器返回了无效响应（${response.status}）`, response.status); }
-    if (response.status === 401 || result?.unauthorized) {
+    if (!silent401 && (response.status === 401 || result?.unauthorized)) {
       window.dispatchEvent(new CustomEvent('jz:unauthorized'));
       throw new ApiError('访问令牌已失效，请重新验证', 401, result);
     }
