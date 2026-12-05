@@ -46,6 +46,9 @@ function RouteView() {
   const Component = pages[page] || (devicePages.includes(page) ? DevicePage : FeaturesPage);
   return <Component />;
 }
+function Signature() {
+  return <span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" /><span className="signature-text">{'BY:'}<a href="https://blog.laolibuhuifei.com/" target="_blank" rel="noopener noreferrer">laolibuhuifei</a><span className="signature-sep">-</span><a href="https://xiezhoubk.top/" target="_blank" rel="noopener noreferrer">xiezhou</a></span></span>;
+}
 function Shell() {
   const { page, params, navigate, watches, watchId, account, refreshAll, plugins, pluginsEnabled, theme, setTheme, tokenInvalid, watchError } = useApp();
   const [refreshing, setRefreshing] = useState(false);
@@ -138,7 +141,7 @@ function Shell() {
       {tokenInvalid && page !== 'account' && <div className="inline-notice" role="alert"><ShieldCheck size={18} /><span>家长账号登录已失效，请重新登录。</span><Button variant="secondary" size="sm" onClick={() => navigate('account')}>重新登录</Button></div>}
       {watchError && account.loggedIn && !tokenInvalid && <div className="inline-notice"><Activity size={18} /><span>手表列表暂未更新：{watchError}</span><Button variant="ghost" size="sm" onClick={refresh}>重试</Button></div>}
       <div className="route-transition" key={pageIdentity}><PageBoundary key={boundaryIdentity}><RouteView /></PageBoundary></div>
-      <footer className="app-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />BY:laolibuhuifei-xiezhou</span></footer>
+      <footer className="app-footer"><Signature /></footer>
     </main>
     <nav ref={dock} className="floating-dock" aria-label="主导航"><span className="selection-indicator" ref={dockIndicator} aria-hidden="true" />{visibleEntries.map(item => <button type="button" className={`dock-item ${item.pluginId ? 'dock-plugin-app' : ''} ${selected === item.key ? 'active' : ''}`} data-nav-value={item.key} key={item.key} aria-current={selected === item.key ? 'page' : undefined} title={item.title} onClick={() => navigate(item.page, item.pluginId ? { id: item.pluginId } : undefined)}><item.icon size={21} strokeWidth={1.7} /><span className="navigation-entry-label"><span className="navigation-entry-title">{item.title}</span>{item.pluginId && <span className="navigation-plugin-badge">插件</span>}</span></button>)}{mobileOverflow && <Button ref={moreTrigger} variant="ghost" className={`dock-item dock-more ${overflowSelected ? 'active' : ''}`} data-nav-value="overflow" popoverTarget={moreId} aria-label={overflowSelected ? `更多板块，当前${selectedTitle}` : '展开更多板块'} aria-haspopup="dialog" aria-controls={moreId} aria-expanded={expanded} aria-current={overflowSelected ? 'true' : undefined}><ChevronUp size={21} strokeWidth={1.7} aria-hidden="true" /><span>更多</span></Button>}</nav>
     {mobileOverflow && <div ref={morePanel} id={moreId} popover="auto" className="nav-more-popover" role="dialog" aria-modal="false" aria-labelledby={moreHeadingId} tabIndex={-1}
@@ -202,6 +205,6 @@ export default function App() {
         : <p className="muted">请先在电脑上启动 JZClientForNode 本地后端（默认 <code>http://127.0.0.1:8787</code>），再刷新本页。{error && <><br /><span className="field-error">{error}</span></>}</p>}
       <Button onClick={() => location.reload()}>重新连接</Button>
     </section>
-    <footer className="app-footer auth-footer"><span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" />BY:laolibuhuifei-xiezhou</span></footer>
+    <footer className="app-footer auth-footer"><Signature /></footer>
   </div>;
 }

@@ -259,10 +259,11 @@
 
 .app-shell .app-footer .powered-by a {
   min-height: 44px;
+  color: inherit;
 }
 
 .app-shell .app-footer .powered-by a:hover {
-  color: var(--md-primary);
+  color: #2f6fed;
   text-decoration: underline;
   text-underline-offset: 4px;
 }

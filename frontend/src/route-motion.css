@@ -42,8 +42,19 @@ html { scroll-padding-top: 104px; }
   align-items: center;
   min-height: 44px;
   margin: 0;
+  color: inherit;
   font-weight: 500;
   text-decoration: none;
+}
+
+.signature-text {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.signature-sep {
+  margin: 0 1px;
 }
 
 .app-footer .footer-mascot {
@@ -56,6 +67,7 @@ html { scroll-padding-top: 104px; }
 }
 
 .app-footer .powered-by a:hover {
+  color: #2f6fed;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
