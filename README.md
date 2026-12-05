@@ -16,23 +16,19 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square&logo=gnu&logoColor=white" alt="License"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/laolibuhuifei/JZclient-for-node/stargazers"><img src="https://img.shields.io/github/stars/laolibuhuifei/JZclient-for-node?style=flat-square&logo=github&label=Stars" alt="Stars"></a>
-  <a href="https://github.com/laolibuhuifei/JZclient-for-node/forks"><img src="https://img.shields.io/github/forks/laolibuhuifei/JZclient-for-node?style=flat-square&logo=github&label=Forks" alt="Forks"></a>
-  <a href="https://github.com/laolibuhuifei/JZclient-for-node/issues"><img src="https://img.shields.io/github/issues/laolibuhuifei/JZclient-for-node?style=flat-square&logo=github&label=Issues" alt="Issues"></a>
-  <a href="https://github.com/laolibuhuifei/JZclient-for-node/commits"><img src="https://img.shields.io/github/last-commit/laolibuhuifei/JZclient-for-node?style=flat-square&logo=github&label=Last%20Commit" alt="Last Commit"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/laolibuhuifei/JZclient-for-node">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=laolibuhuifei&repo=JZclient-for-node&theme=dark&hide_border=true" alt="仓库卡片">
-  </a>
-</p>
-
 > 本项目仅用于个人账号的自动化管理与技术学习。请勿用于未授权的账号、设备或任何违法用途。
+
+## 关于本项目
+
+> **原仓库 `laolibuhuifei/JZclient-for-node` 已被作者删除，本项目由现任维护者接手继续维护。** 本仓库基于 1.5.0（提交 `b8ca4d9`）的完整提交历史继续维护 —— 不是重写，也不是新项目。
+>
+> - 原作者与所有贡献者的署名、版权与提交历史原样保留；许可证仍是 **GPL-3.0**，二次分发请遵守。
+> - 作者自建的两项在线服务已不可用：公告服务 `app.laolibuhuifei.com`（连接超时）与链接库 `jz.laolibuhuifei.com/api/links.txt`（HTTP 468）。客户端对此有降级 —— 公告走离线缓存，链接库回退到仓库内置的 `src/link-presets.txt`，不影响本地使用。
+> - 本项目与任何品牌、公司无隶属关系，详见文末[免责声明](#免责声明)。
 
 ## 目录
 
+- [关于本项目](#关于本项目)
 - [功能特性](#功能特性)
 - [目录结构](#目录结构)
 - [环境要求](#环境要求)
@@ -277,7 +273,7 @@ WebUI 包含：
   - 链接卡片可以填标题、封面、应用名称、应用图标，**全都可以留空**：封面留空时自动抓目标网页的图标（apple-touch-icon → 大尺寸 `rel=icon` → `/favicon.ico` → `og:image`，老式 BMP 格式的 ico 会先转成 PNG），图标留空时用项目自带的 `src/assets/icon-link.png`，应用名称留空时用 `jzclient`。封面和图标也都能直接选本地图片上传，选完会在表单里预览。
   - 表单顶部有**白名单链接预设**搜索框，每条显示「中文名 · 原链接」（比如「支付宝忘记密码 · https://render.alipay.com/p/f/forgotpwd/index.html」），选中后自动填入链接地址并在下面显示完整信息，中文名和网址都能搜。
   - 这份列表叫**链接库**，现在是 **25210 条 / 1.78MB** 的量级，所以界面不再一次性把全量列表塞给浏览器（两万多个 `<option>` 会直接卡死），而是**边输边搜**：后端 `GET /api/links/search?q=xxx` 在内存索引上扫一遍只要几毫秒，一次只回 60 条；空关键词时先摆最近用过的 8 条。数据源优先级：`~/.watch-parent-cli/links.txt`（远端拉下来的）> 程序自带的 `src/link-presets.txt`（同样是 25210 条，格式就是每行「名称 + Tab + 链接」，断网也能用）。
-  - **远端地址是写死的**：环境变量 `JZ_LINKS_URL`（云端平台注入）> **官方链接库 `https://jz.laolibuhuifei.com/api/links.txt`**。地址在界面上**不可修改**，列表由平台后台统一维护，客户端每 6 小时自动同步一次，改一条链接不用发版；不想联网就把「我的 → 链接库 → 自动同步」关掉（关掉后手动点「立即同步」仍然可用）。
+  - **远端地址是写死的**：环境变量 `JZ_LINKS_URL`（云端平台注入）> **官方链接库 `https://jz.laolibuhuifei.com/api/links.txt`**（⚠️ 原作者的官方链接库服务已下线，目前返回 HTTP 468；要恢复自动同步，可自建一个同格式列表并用 `JZ_LINKS_URL` 指过去）。地址在界面上**不可修改**，列表由平台后台统一维护，客户端每 6 小时自动同步一次，改一条链接不用发版；不想联网就把「我的 → 链接库 → 自动同步」关掉（关掉后手动点「立即同步」仍然可用）。
   - 「我的 → 链接库」只显示状态（条数 / 来源 / 数据地址 / 上次同步 / 同步错误）+ 自动同步开关 + 立即同步，没有编辑入口 —— 要加链接去平台后台的 `/admin/links`。
 - 功能：宝贝资料、通讯录、好友、健康、应用、WiFi、闹钟、设置、隐藏功能、绑定
 - 我的：账号信息、手表账号、OneBot 接入设置（按手表，启停/端口/令牌/反向 WS）、对外 API（按手表，好友列表/详情/删除 + 加好友口令，开关/令牌）、外观（自定义背景）、退出登录
