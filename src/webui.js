@@ -574,6 +574,35 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
     else { r.count += 1; r.at = Date.now(); }
   }
 
+  // 一键获取令牌只允许「本机浏览器直连本机服务」。
+  // 不能只看 remoteAddress：Cloudflare Tunnel / 反向代理会让远端请求也显示成 127.0.0.1。
+  function isLocalDirectRequest(req) {
+    const ip = String((req.socket && req.socket.remoteAddress) || '');
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) return false;
+    if (req.headers['cf-connecting-ip'] || req.headers['cf-ray']
+      || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['forwarded']) return false;
+    let hostname = String(req.headers.host || '').toLowerCase();
+    if (hostname.startsWith('[')) {
+      const end = hostname.indexOf(']');
+      if (end < 0) return false;
+      hostname = hostname.slice(1, end);
+    } else {
+      hostname = hostname.split(':')[0];
+    }
+    if (!['127.0.0.1', 'localhost', '::1'].includes(hostname)) return false;
+    const site = String(req.headers['sec-fetch-site'] || '');
+    if (site && site !== 'same-origin' && site !== 'none') return false;
+    const origin = String(req.headers.origin || '');
+    if (origin) {
+      try {
+        const parsed = new URL(origin);
+        if (!['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)) return false;
+      } catch (e) {
+        return false;
+      }
+    }
+    return true;
+  }
   function sendJson(res, status, obj) {
     return send(res, status, 'application/json; charset=utf-8', JSON.stringify(obj));
   }
@@ -5256,6 +5285,14 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       if (parts[0] === 'api' && parts[1] === 'auth') {
         if (parts[2] === 'status') {
           return sendJson(res, 200, { ok: true, data: { authed: isAuthed(req) } });
+        }        // 本机登录页的「一键获取令牌」：只返回令牌，不直接写 Cookie。
+        if (parts[2] === 'local-token' && req.method === 'POST') {
+          if (!isLocalDirectRequest(req)) {
+            return sendJson(res, 403, { ok: false, error: '一键获取令牌仅支持在本机直接打开时使用，请手动输入令牌' });
+          }
+          res.setHeader('Cache-Control', 'no-store');
+          log.info('webui', '本机登录页一键获取令牌');
+          return sendJson(res, 200, { ok: true, data: { token: AUTH_TOKEN } });
         }
         if (parts[2] === 'login' && req.method === 'POST') {
           const ip = clientIp(req);
