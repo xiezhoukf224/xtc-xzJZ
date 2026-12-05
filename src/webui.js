@@ -3980,7 +3980,8 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         } catch (e) {
           throw new Error('拉取模型失败：' + (e && e.message ? e.message : String(e)));
         }
-      }      if (parts[2] === 'sessions' && req.method === 'POST') {
+      }
+      if (parts[2] === 'sessions' && req.method === 'POST') {
         // 优化/修复：anjianhe —— 会话 key 统一成 s:/g:，并把没对上的 key 回给前端
         const b = await readBody(req);
         const keys = Array.isArray(b.keys) ? b.keys.map(String) : [];
