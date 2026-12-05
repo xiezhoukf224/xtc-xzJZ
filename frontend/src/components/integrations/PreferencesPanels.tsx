@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Image, Link2, Moon, RefreshCw, Sun, Type, Upload } from 'lucide-react';
+import { Download, Image, Link2, Moon, RefreshCw, Sun, Trash2, Type, Upload } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api, post } from '../../lib/api';
 import { useResource } from '../../lib/hooks';
+import { normalizeCustomTheme, THEME_DOC_URL } from '../../lib/customThemes';
 import { Badge, Button, Card, ErrorState, Field, Input, LoadingState, Toggle, toast } from '../ui';
 import { CopyValue, StatusRow, timeLabel } from './shared';
 
@@ -39,7 +40,7 @@ export function LinksPanel() {
 }
 
 export function AppearancePanel() {
-  const { theme, setTheme } = useApp();
+  const { theme, themeName, setTheme, customThemes, addCustomTheme, removeCustomTheme } = useApp();
   const resource = useResource(() => api('/api/ui/background'));
   const fontResource = useResource(() => api('/api/ui/font'));
   const data: any = resource.data;
@@ -47,8 +48,78 @@ export function AppearancePanel() {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [fontBusy, setFontBusy] = useState(false);
+  const [themeBusy, setThemeBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const fontInput = useRef<HTMLInputElement>(null);
+  const themeInput = useRef<HTMLInputElement>(null);
+
+  const importTheme = async (file?: File) => {
+    if (!file) return;
+    if (file.size > 256 * 1024) { toast('主题 JSON 请控制在 256 KB 以内', 'error'); return; }
+    setThemeBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text());
+      const next = normalizeCustomTheme(parsed);
+      const exists = customThemes.some((item) => item.id === next.id);
+      addCustomTheme(next);
+      setTheme(`custom:${next.id}`);
+      toast(exists ? `已更新并启用主题「${next.name}」` : `已导入并启用主题「${next.name}」`, 'success');
+    } catch (error: any) {
+      toast(error?.message || '主题导入失败，请检查 JSON 格式', 'error');
+    } finally {
+      setThemeBusy(false);
+      if (themeInput.current) themeInput.current.value = '';
+    }
+  };
+
+  const downloadSampleTheme = () => {
+    const sample = {
+      id: 'my-theme',
+      name: '我的主题',
+      author: '你的名字',
+      version: '1.0.0',
+      description: '从示例开始修改颜色，导入后立即生效。',
+      base: 'dark',
+      themeColor: '#071018',
+      preview: { background: '#071018', surface: '#0d1b28', primary: '#7cc4ff', text: '#eaf6ff' },
+      variables: {
+        '--md-primary': '#7cc4ff',
+        '--md-on-primary': '#04131f',
+        '--md-primary-container': 'rgba(124, 196, 255, .16)',
+        '--md-on-primary-container': '#d9f0ff',
+        '--md-surface': '#071018',
+        '--md-container': 'rgba(124, 196, 255, .08)',
+        '--md-container-low': 'rgba(13, 27, 40, .72)',
+        '--md-container-high': 'rgba(124, 196, 255, .14)',
+        '--md-on-surface': '#eaf6ff',
+        '--md-on-surface-variant': '#9db8cc',
+        '--md-outline': 'rgba(124, 196, 255, .22)',
+        '--md-outline-variant': 'rgba(124, 196, 255, .12)',
+        '--md-secondary-container': 'rgba(124, 196, 255, .10)',
+        '--md-on-secondary-container': '#cfeaff',
+        '--md-error': '#ff8f9b',
+        '--md-error-container': '#3a1d22',
+        '--md-on-error-container': '#ffb3bb',
+      },
+      css: '',
+    };
+    const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = 'jz-theme-example.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  };
+
+  const deleteTheme = (id: string, name: string) => {
+    if (!window.confirm(`删除主题「${name}」？删除后主题文件仍保留在你自己的电脑上。`)) return;
+    removeCustomTheme(id);
+    toast('主题已删除', 'success');
+  };
+
   const save = async (background: string | null) => {
     setBusy(true);
     try {
@@ -100,11 +171,45 @@ export function AppearancePanel() {
     finally { setFontBusy(false); if (fontInput.current) fontInput.current.value = ''; }
   };
 
-  return <div className="integration-appearance-layout"><Card title="界面主题" className="integration-theme-card" description="黑白毛玻璃风格，深色 / 浅色两套。">
+  return <div className="integration-appearance-layout"><Card title="界面主题" className="integration-theme-card" description="内置深色 / 浅色，也可以导入自己开发的主题；自定义主题只保存在当前浏览器。">
     <div className="integration-theme-options" role="group" aria-label="界面主题">
-      <Button variant="ghost" size="icon" aria-label="深色主题" title="深色主题" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><Moon size={19} aria-hidden="true" /></Button>
-      <Button variant="ghost" size="icon" aria-label="浅色主题" title="浅色主题" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><Sun size={19} aria-hidden="true" /></Button>
+      <Button variant={theme === 'dark' ? 'secondary' : 'ghost'} aria-label="深色主题" title="深色主题" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><Moon size={19} aria-hidden="true" />深色</Button>
+      <Button variant={theme === 'light' ? 'secondary' : 'ghost'} aria-label="浅色主题" title="浅色主题" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><Sun size={19} aria-hidden="true" />浅色</Button>
+      <span className="integration-theme-current">当前：{themeName}</span>
     </div>
+
+    <section className="custom-theme-section" aria-labelledby="custom-theme-heading">
+      <div className="custom-theme-heading">
+        <div><h3 id="custom-theme-heading">自定义主题</h3><p>导入一个 JSON 文件即可启用；主题由 CSS 变量和可选 CSS 组成，不执行 JavaScript。</p></div>
+        <div className="action-row">
+          <Button variant="secondary" onClick={() => themeInput.current?.click()} disabled={themeBusy}><Upload size={17} />{themeBusy ? '导入中…' : '导入主题'}</Button>
+          <Button variant="ghost" onClick={downloadSampleTheme} disabled={themeBusy}><Download size={17} />下载示例</Button>
+        </div>
+      </div>
+      {!customThemes.length
+        ? <p className="muted integration-note">还没有自定义主题。下载示例，改一改颜色和名字，再导入即可。</p>
+        : <div className="custom-theme-list">
+          {customThemes.map((item) => {
+            const active = theme === `custom:${item.id}`;
+            return <article key={item.id} className="custom-theme-item" data-active={active}>
+              <span className="custom-theme-swatch" style={{ background: item.preview?.background || (item.base === 'dark' ? '#0b0b0d' : '#f4f4f6'), color: item.preview?.text || (item.base === 'dark' ? '#f7f7f9' : '#0b0b0d') }} aria-hidden="true">
+                <i style={{ background: item.preview?.primary || (item.base === 'dark' ? '#ffffff' : '#0b0b0d') }} />
+              </span>
+              <div className="custom-theme-copy">
+                <strong>{item.name}</strong>
+                <span>{item.author} · v{item.version} · {item.base === 'dark' ? '深色底' : '浅色底'}</span>
+                {item.description && <p>{item.description}</p>}
+              </div>
+              <div className="action-row custom-theme-actions">
+                <Button variant={active ? 'secondary' : 'ghost'} disabled={active || themeBusy} onClick={() => setTheme(`custom:${item.id}`)}>{active ? '使用中' : '应用'}</Button>
+                <Button variant="ghost" size="icon" aria-label={`删除主题 ${item.name}`} title="删除主题" disabled={themeBusy} onClick={() => deleteTheme(item.id, item.name)}><Trash2 size={17} /></Button>
+              </div>
+            </article>;
+          })}
+        </div>}
+      <input ref={themeInput} type="file" accept=".json,application/json" hidden onChange={(event) => importTheme(event.target.files?.[0])} />
+      <p className="muted integration-note">主题不会上传服务器。开发文档：<a href={THEME_DOC_URL} target="_blank" rel="noopener noreferrer">GitHub · 主题开发指南</a></p>
+    </section>
   </Card>
     <Card title="自定义字体" className="integration-background-card" description="默认使用系统字体，也可以导入自己的字体包（ttf / otf / woff / woff2）。" action={<span className="integration-card-icon"><Type size={22} aria-hidden="true" /></span>}>
       {fontResource.loading && !fontData ? <LoadingState /> : fontResource.error ? <ErrorState error={fontResource.error} onRetry={fontResource.reload} /> : <>

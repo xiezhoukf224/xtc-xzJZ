@@ -50,7 +50,7 @@ function Signature() {
   return <span className="powered-by"><img className="footer-mascot" src="/assets/node-mascot.svg" alt="Node.js" width="21" height="24" /><span className="signature-text">{'BY:'}<a href="https://blog.laolibuhuifei.com/" target="_blank" rel="noopener noreferrer">laolibuhuifei</a><span className="signature-sep">-</span><a href="https://xiezhoubk.top/" target="_blank" rel="noopener noreferrer">xiezhou</a></span></span>;
 }
 function Shell() {
-  const { page, params, navigate, watches, watchId, account, refreshAll, plugins, pluginsEnabled, theme, setTheme, tokenInvalid, watchError } = useApp();
+  const { page, params, navigate, watches, watchId, account, refreshAll, plugins, pluginsEnabled, themeBase, themeName, setTheme, tokenInvalid, watchError } = useApp();
   const [refreshing, setRefreshing] = useState(false);
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const chatThreadRoute = page === 'chat' && !!params.key && account.loggedIn && !tokenInvalid;
@@ -73,8 +73,8 @@ function Shell() {
   const selectedTitle = entries.find(item => item.key === selected)?.title || '我的';
   const dockIndicator = useSlidingIndicator(dock, overflowSelected ? 'overflow' : selected, 'navigation', visibleEntries.map(item => item.key).join('|') + `/${mobileOverflow}`);
   const subpage = !navigation.some(item => item.page === page);
-  const nextTheme = theme === 'light' ? 'dark' : 'light';
-  const ThemeIcon = theme === 'light' ? Moon : Sun;
+  const nextTheme = themeBase === 'light' ? 'dark' : 'light';
+  const ThemeIcon = themeBase === 'light' ? Moon : Sun;
   const pageIdentity = `${page}/${params.id || ''}`;
   // Home keeps its resources while only the selected device content changes.
   const boundaryIdentity = `${pageIdentity}/${['home', 'chat'].includes(page) ? '' : watchId}`;
@@ -134,7 +134,7 @@ function Shell() {
   return <div className={`app-shell page-${page}${chatThreadRoute ? ' chat-thread-route' : ''}`}>
     <a className="skip-link" href="#main-content">跳到主要内容</a>
     <header className="app-header"><div className="header-inner"><button className="brand" type="button" onClick={() => navigate('home')} aria-label="JZClientForNode 主页"><img className="home-brand-image" src="/assets/icon.png" alt="" width="48" height="48" /><span>JZClientForNode<span className="brand-caption">手表家长端</span></span></button>
-      <div className="header-actions"><span className="header-connection"><i className="status-dot online" />本地服务已连接</span><Button variant="ghost" size="icon" aria-label={`切换为${nextTheme === 'light' ? '浅色' : '深色'}主题，当前${theme === 'light' ? '浅色' : '深色'}`} title={`切换为${nextTheme === 'light' ? '浅色' : '深色'}主题`} onClick={() => setTheme(nextTheme)}><ThemeIcon size={19} /></Button><Button variant="ghost" size="icon" aria-label="实时日志" title="实时日志" onClick={() => navigate('logs')}><List size={19} /></Button>{page !== 'home' && <Button variant="ghost" size="icon" aria-label="刷新页面数据" title="刷新" disabled={refreshing} onClick={refresh}><RefreshCw size={18} className={refreshing ? 'spin' : ''} /></Button>}<button type="button" className="account-chip" onClick={() => navigate('account')} aria-label={account.loggedIn ? `管理家长账号：${account.userName || '我的账号'}` : '登录家长账号'}><span className="account-avatar"><UserRound size={16} /></span><span>{account.loggedIn ? account.userName || '我的账号' : '登录账号'}</span></button></div>
+      <div className="header-actions"><span className="header-connection"><i className="status-dot online" />本地服务已连接</span><Button variant="ghost" size="icon" aria-label={`切换为${nextTheme === 'light' ? '浅色' : '深色'}主题，当前${themeName}`} title={`切换为${nextTheme === 'light' ? '浅色' : '深色'}主题（当前：${themeName}）`} onClick={() => setTheme(nextTheme)}><ThemeIcon size={19} /></Button><Button variant="ghost" size="icon" aria-label="实时日志" title="实时日志" onClick={() => navigate('logs')}><List size={19} /></Button>{page !== 'home' && <Button variant="ghost" size="icon" aria-label="刷新页面数据" title="刷新" disabled={refreshing} onClick={refresh}><RefreshCw size={18} className={refreshing ? 'spin' : ''} /></Button>}<button type="button" className="account-chip" onClick={() => navigate('account')} aria-label={account.loggedIn ? `管理家长账号：${account.userName || '我的账号'}` : '登录家长账号'}><span className="account-avatar"><UserRound size={16} /></span><span>{account.loggedIn ? account.userName || '我的账号' : '登录账号'}</span></button></div>
     </div></header>
     <main id="main-content" className="main-content" tabIndex={-1}>
       {page !== 'home' && <div className="shell-page-tools">{subpage && <button type="button" className="back-link" onClick={() => navigate(active === 'home' ? 'home' : active === 'me' ? 'me' : 'more')}><ArrowLeft size={16} />{active === 'home' ? '返回主页' : active === 'me' ? '返回我的' : '返回全部功能'}</button>}<Button className="shell-mobile-refresh" variant="ghost" loading={refreshing} onClick={refresh} aria-label="刷新页面数据">{!refreshing && <RefreshCw size={18} aria-hidden="true" />}刷新数据</Button></div>}

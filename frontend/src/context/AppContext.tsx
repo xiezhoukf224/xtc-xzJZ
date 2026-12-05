@@ -1,14 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { safeUrl } from '../lib/utils';
+import {
+  initialTheme, loadCustomThemes, saveCustomThemes,
+  type CustomTheme, type Theme, type ThemeBase,
+} from '../lib/customThemes';
 
-type Theme = 'light' | 'dark';
 type AppState = {
   watches: any[]; watch: any; watchId: string; setWatchId: (id: any) => void;
   account: any; plugins: any[]; pluginsEnabled: boolean; loading: boolean; watchError: string; tokenInvalid: boolean;
   refreshWatches: () => Promise<void>; refreshAll: () => Promise<void>;
   navigate: (page: string, params?: Record<string, any>) => void; page: string; params: Record<string, any>;
   theme: Theme; setTheme: (theme: Theme) => void;
+  themeBase: ThemeBase; themeName: string;
+  customThemes: CustomTheme[];
+  addCustomTheme: (theme: CustomTheme) => void;
+  removeCustomTheme: (id: string) => void;
 };
 const AppContext = createContext<AppState | null>(null);
 export function useOptionalApp() { return useContext(AppContext); }
@@ -60,7 +67,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [watchError, setWatchError] = useState('');
   const [tokenInvalid, setTokenInvalid] = useState(false);
-  const [theme, updateTheme] = useState<Theme>(() => stored('jz_theme') === 'light' ? 'light' : 'dark');
+  const [customThemes, setCustomThemes] = useState<CustomTheme[]>(loadCustomThemes);
+  const [theme, updateTheme] = useState<Theme>(() => initialTheme(loadCustomThemes()));
   const generation = useRef(0);
   const mounted = useRef(true);
   const expiredSession = useRef(false);
@@ -68,6 +76,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   accountRef.current = account;
 
   const setWatchId = useCallback((id: any) => { const value = String(id || ''); updateWatchId(value); save('jz_watch', value); }, []);
+  const addCustomTheme = useCallback((next: CustomTheme) => {
+    setCustomThemes((current) => {
+      const list = current.some((item) => item.id === next.id)
+        ? current.map((item) => item.id === next.id ? next : item)
+        : [...current, next];
+      saveCustomThemes(list);
+      return list;
+    });
+  }, []);
+  const removeCustomTheme = useCallback((id: string) => {
+    setCustomThemes((current) => {
+      const list = current.filter((item) => item.id !== id);
+      saveCustomThemes(list);
+      return list;
+    });
+    updateTheme((current) => current === `custom:${id}` ? 'dark' : current);
+  }, []);
+  const activeCustomTheme = theme.startsWith('custom:')
+    ? customThemes.find((item) => `custom:${item.id}` === theme)
+    : undefined;
+  const themeBase: ThemeBase = activeCustomTheme?.base || (theme === 'light' ? 'light' : 'dark');
+  const themeName = activeCustomTheme?.name || (themeBase === 'light' ? '浅色' : '深色');
   const refreshWatches = useCallback(async () => {
     const current = ++generation.current;
     try {
@@ -158,11 +188,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#050507' : '#f4f4f6');
-    window.dispatchEvent(new CustomEvent('jz:theme', { detail: theme }));
+    const custom = theme.startsWith('custom:')
+      ? customThemes.find((item) => `custom:${item.id}` === theme)
+      : undefined;
+    if (theme.startsWith('custom:') && !custom) {
+      updateTheme('dark');
+      return;
+    }
+    const base: ThemeBase = custom?.base || (theme === 'light' ? 'light' : 'dark');
+    document.documentElement.dataset.theme = base;
+    if (custom) {
+      document.documentElement.setAttribute('data-custom-theme', custom.id);
+      let style = document.getElementById('jz-custom-theme') as HTMLStyleElement | null;
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'jz-custom-theme';
+      }
+      // 首屏脚本可能已经把样式插在 <head> 前面；应用样式表在后面时会覆盖它。
+      // 每次应用都把它移到末尾，保证自定义主题始终最后生效。
+      document.head.appendChild(style);
+      style.textContent = custom.css;
+    } else {
+      document.documentElement.removeAttribute('data-custom-theme');
+      document.getElementById('jz-custom-theme')?.remove();
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      'content',
+      custom?.themeColor || (base === 'dark' ? '#050507' : '#f4f4f6'),
+    );
+    window.dispatchEvent(new CustomEvent('jz:theme', { detail: base }));
     save('jz_theme', theme);
-  }, [theme]);
+  }, [theme, customThemes]);
   useEffect(() => { const handler = (event: Event) => applyBackground((event as CustomEvent).detail); window.addEventListener('jz:background', handler); return () => window.removeEventListener('jz:background', handler); }, []);
   useEffect(() => { const handler = (event: Event) => applyFont((event as CustomEvent).detail); window.addEventListener('jz:font', handler); return () => window.removeEventListener('jz:font', handler); }, []);
   useEffect(() => {
@@ -175,5 +231,5 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { clearInterval(timer); ac.abort(); };
   }, [watchId, account.loggedIn]);
 
-  return <AppContext.Provider value={{ watches, watch: watches.find(item => String(item.watchId) === watchId) || null, watchId, setWatchId, account, plugins, pluginsEnabled, loading, watchError, tokenInvalid, refreshWatches, refreshAll, navigate, page: route.page, params: route.params, theme, setTheme: updateTheme }}>{children}</AppContext.Provider>;
+  return <AppContext.Provider value={{ watches, watch: watches.find(item => String(item.watchId) === watchId) || null, watchId, setWatchId, account, plugins, pluginsEnabled, loading, watchError, tokenInvalid, refreshWatches, refreshAll, navigate, page: route.page, params: route.params, theme, setTheme: updateTheme, themeBase, themeName, customThemes, addCustomTheme, removeCustomTheme }}>{children}</AppContext.Provider>;
 }

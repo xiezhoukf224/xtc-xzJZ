@@ -351,6 +351,37 @@
   margin-top: 0;
 }
 
+.ai-model-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ai-model-input-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-model-input-row .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ai-model-field .field-error {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .ai-model-input-row {
+    flex-direction: column;
+  }
+
+  .ai-model-input-row .button {
+    width: 100%;
+  }
+}
+
 .ai-editor-note {
   margin-top: 0;
 }

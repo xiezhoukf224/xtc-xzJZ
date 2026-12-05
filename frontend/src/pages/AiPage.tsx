@@ -77,6 +77,8 @@ export default function AiPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [sessionsDirty, setSessionsDirty] = useState(false);
   const [query, setQuery] = useState('');
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [modelError, setModelError] = useState('');
 
   useEffect(() => {
     if (data && !sessionsDirty) setSelected((data.targets || []).filter((target) => target.enabled).map((target) => target.key));
@@ -89,6 +91,8 @@ export default function AiPage() {
 
   function openEditor(next: Exclude<Editor, null>) {
     setFormError('');
+    setModelError('');
+    setModelOptions([]);
     setDraft(next === 'config' ? {
       baseUrl: config.baseUrl || '', apiKey: '', model: config.model || 'gpt-4o-mini',
       temperature: config.temperature ?? 0.7,
@@ -128,6 +132,40 @@ export default function AiPage() {
       toast('模型接口自检成功');
     } catch (failure) {
       setActionError(errorMessage(failure));
+    } finally {
+      setPending('');
+    }
+  }
+
+  async function fetchModels() {
+    setModelError('');
+    setFormError('');
+    const baseUrl = String(draft.baseUrl || '').trim();
+    try {
+      const url = new URL(baseUrl);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+    } catch {
+      setModelError('请输入以 http:// 或 https:// 开头的完整接口地址');
+      return;
+    }
+    setPending('models');
+    try {
+      const result = await post('/api/ai/models', {
+        baseUrl,
+        apiKey: String(draft.apiKey || ''),
+      }) as { models?: string[]; count?: number };
+      const models = Array.isArray(result.models)
+        ? result.models.map((item) => String(item || '').trim()).filter(Boolean)
+        : [];
+      setModelOptions(models);
+      if (!models.length) {
+        setModelError('服务端没有返回模型列表');
+        return;
+      }
+      toast(`已拉取 ${models.length} 个模型`);
+      if (!String(draft.model || '').trim()) updateDraft('model', models[0]);
+    } catch (failure) {
+      setModelError(errorMessage(failure));
     } finally {
       setPending('');
     }
@@ -333,9 +371,9 @@ export default function AiPage() {
       <p className="ai-prompt-content">{config.systemPrompt || '尚未设置系统提示词'}</p>
     </Card>
 
-    <Modal className="ai-editor-dialog" open={editor !== null} closeable={pending !== 'editor'} onClose={() => { if (pending !== 'editor') setEditor(null); }} title={editor ? MODAL_TITLES[editor] : ''} size={editor === 'prompt' ? 'lg' : 'md'} footer={<>
-      <Button variant="secondary" onClick={() => setEditor(null)} disabled={pending === 'editor'}>取消</Button>
-      <Button type="submit" form="ai-settings-form" disabled={pending === 'editor'}>{pending === 'editor' ? '正在保存…' : '保存设置'}</Button>
+    <Modal className="ai-editor-dialog" open={editor !== null} closeable={pending !== 'editor' && pending !== 'models'} onClose={() => { if (pending !== 'editor' && pending !== 'models') setEditor(null); }} title={editor ? MODAL_TITLES[editor] : ''} size={editor === 'prompt' ? 'lg' : 'md'} footer={<>
+      <Button variant="secondary" onClick={() => setEditor(null)} disabled={pending === 'editor' || pending === 'models'}>取消</Button>
+      <Button type="submit" form="ai-settings-form" disabled={pending === 'editor' || pending === 'models'}>{pending === 'editor' ? '正在保存…' : '保存设置'}</Button>
     </>}>
       <form id="ai-settings-form" onSubmit={saveEditor}>
         <fieldset className="ai-editor-fields" disabled={pending === 'editor'}>
@@ -347,10 +385,23 @@ export default function AiPage() {
           <Field label="API Key" hint="留空保留原来的密钥。">
             <Input type="password" value={draft.apiKey || ''} onChange={(event) => updateDraft('apiKey', event.target.value)} placeholder={config.hasKey ? '已设置，留空保持不变' : '填写 API Key'} autoComplete="new-password" />
           </Field>
-          <div className="form-grid">
-            <Field label="模型"><Input required value={draft.model || ''} onChange={(event) => updateDraft('model', event.target.value)} placeholder="gpt-4o-mini" /></Field>
-            <Field label="温度" hint="0–2，数值越高，回答越有变化。"><Input type="number" min="0" max="2" step="0.1" required value={draft.temperature ?? 0.7} onChange={(event) => updateDraft('temperature', event.target.value)} /></Field>
+          <div className="field ai-model-field">
+            <label className="field-label" htmlFor="ai-model-input">模型</label>
+            <div className="ai-model-input-row">
+              <Input id="ai-model-input" required list="ai-model-options" value={draft.model || ''} onChange={(event) => updateDraft('model', event.target.value)} placeholder="gpt-4o-mini，或点击右侧拉取" />
+              <Button type="button" variant="secondary" onClick={fetchModels} disabled={pending === 'editor'} aria-busy={pending === 'models'}>
+                <RefreshCw size={18} className={pending === 'models' ? 'spin' : ''} />
+                {pending === 'models' ? '拉取中…' : '拉取模型'}
+              </Button>
+            </div>
+            <datalist id="ai-model-options">
+              {modelOptions.map((model) => <option key={model} value={model} />)}
+            </datalist>
+            <span className="field-hint">可手动填写，也可以从服务端 /models 拉取后选择。</span>
+            {modelOptions.length > 0 && <span className="field-hint">已拉取 {modelOptions.length} 个模型，输入框可直接选择。</span>}
+            {modelError && <span className="field-error" role="alert">{modelError}</span>}
           </div>
+          <Field label="温度" hint="0–2，数值越高，回答越有变化。"><Input type="number" min="0" max="2" step="0.1" required value={draft.temperature ?? 0.7} onChange={(event) => updateDraft('temperature', event.target.value)} /></Field>
         </>}
         {editor === 'trigger' && <>
           <Field label="回复模式"><Select value={draft.trigger || 'auto'} onChange={(event) => updateDraft('trigger', event.target.value)}>

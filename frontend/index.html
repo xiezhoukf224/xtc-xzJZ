@@ -24,7 +24,30 @@
       })();
     }
   </script>
-  <script>try{var t=localStorage.getItem('jz_theme')==='light'?'light':'dark';document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').setAttribute('content',t==='dark'?'#050507':'#f4f4f6')}catch(e){}</script>
+  <script>
+    try {
+      var storedTheme = localStorage.getItem('jz_theme') || '';
+      var themeBase = storedTheme === 'light' ? 'light' : 'dark';
+      var active = null;
+      if (storedTheme.indexOf('custom:') === 0) {
+        var themes = JSON.parse(localStorage.getItem('jz_custom_themes') || '[]');
+        active = themes.filter(function (item) { return item && ('custom:' + item.id) === storedTheme; })[0] || null;
+        if (active) {
+          themeBase = active.base === 'light' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-custom-theme', active.id);
+          if (active.css) {
+            var style = document.createElement('style');
+            style.id = 'jz-custom-theme';
+            style.textContent = active.css;
+            document.head.appendChild(style);
+          }
+        }
+      }
+      document.documentElement.dataset.theme = themeBase;
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', (active && active.themeColor) || (themeBase === 'dark' ? '#050507' : '#f4f4f6'));
+    } catch (e) {}
+  </script>
   <!-- APP_STYLE -->
 </head>
 <body>
