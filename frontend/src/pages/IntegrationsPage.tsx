@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Bell, Bot, Cable, Image, Link2, Radio, RefreshCw, ScrollText, Settings2, Shield, UserRound, Watch } from 'lucide-react';
+import { ArrowUpRight, Bell, Bot, Cable, Image, KeyRound, Link2, Radio, RefreshCw, ScrollText, Settings2, Shield, UserRound, Watch } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api, post } from '../lib/api';
 import { useResource } from '../lib/hooks';
@@ -7,12 +7,14 @@ import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, 
 import OneBotPanel from '../components/integrations/OneBotPanel';
 import ExternalApiPanel from '../components/integrations/ExternalApiPanel';
 import BiliPanel from '../components/integrations/BiliPanel';
+import TokenPanel from '../components/integrations/TokenPanel';
 import { AppearancePanel, LinksPanel } from '../components/integrations/PreferencesPanels';
 import { ConfirmAction, CopyValue, StatusRow, timeLabel } from '../components/integrations/shared';
 import '../components/integrations/integrations.css';
 
 const SECTIONS = [
   { value: 'overview', label: '我的概况', icon: UserRound },
+  { value: 'token', label: '访问令牌', icon: KeyRound },
   { value: 'onebot', label: 'OneBot', icon: Cable },
   { value: 'api', label: '对外 API', icon: Shield },
   { value: 'bili', label: 'B 站点播', icon: Radio },
@@ -29,10 +31,11 @@ export default function IntegrationsPage() {
   }, [params]);
   if (params?.panel === 'plugins') return null;
   return <div className="stack integrations-page">
-    <PageHeader title="我的" description="账号、设备偏好与连接服务。" />
+    <PageHeader title="我的" description="账号、设备偏好、访问令牌与连接服务。" />
     <nav className="integration-tabs" aria-label="账号与集成分类"><Tabs value={section} onChange={setSection} items={SECTIONS.map(({ value, label, icon: Icon }) => ({ value, label: <><Icon size={19} aria-hidden="true" /><span>{label}</span></> }))} /></nav>
     {['onebot', 'api', 'bili'].includes(section) && watch && <p className="integration-scope"><Shield size={17} aria-hidden="true" /><span>配置随所选手表分别保存</span></p>}
     {section === 'overview' && <MyOverview onSection={setSection} />}
+    {section === 'token' && <TokenPanel />}
     {section === 'onebot' && <OneBotPanel />}
     {section === 'api' && <ExternalApiPanel />}
     {section === 'bili' && <BiliPanel />}
@@ -70,6 +73,7 @@ function MyOverview({ onSection }: { onSection: (section: string) => void }) {
   };
   const shortcuts = [
     { label: 'AI 助手', description: '自动回复与识图', icon: Bot, action: () => navigate('ai') },
+    { label: '访问令牌', description: '给插件或脚本授权', icon: KeyRound, action: () => onSection('token') },
     { label: 'OneBot 接入', description: '连接你的机器人', icon: Cable, action: () => onSection('onebot') },
     { label: 'B 站点播', description: '视频与评论长图', icon: Radio, action: () => onSection('bili') },
     { label: '运行日志', description: '查看服务与连接状态', icon: ScrollText, action: () => navigate('logs') },
