@@ -16,7 +16,7 @@ const { bufferEarlyMessages } = require('./im-early-messages');
 const { allowMessageSideEffects } = require('./im-message-freshness');
 const { buildChatTargets, chatIdsOf, watchPeerOf, watchIdOf } = require('./chat-targets');
 const { selectBattery, selectOnline } = require('./watch-status-selection');
-const { chat: aiChat } = require('./ai');
+const { chat: aiChat, listModels: aiListModels } = require('./ai');
 const aiTrigger = require('./ai-trigger');
 const vision = require('./vision');
 const { parseMessage, describe, mediaUrl, buildText, buildEmoji, buildLocation, buildLink, buildPhoto, buildVideo, buildVoice, buildKaomoji, EMOJI_PRESET, LINK_APP_NAME } = require('./message');
@@ -3954,7 +3954,33 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         device.save(cfg);
         return ok(res, { result: true });
       }
-      if (parts[2] === 'sessions' && req.method === 'POST') {
+      // 拉取模型列表：用户在弹窗里填的 URL / Key 可以临时传入，不必先保存。
+      // 走本机后端而不是浏览器直连，避免第三方接口的 CORS 拦截。
+      if (parts[2] === 'models' && req.method === 'POST') {
+        if (AI_MANAGED) throw new Error('AI 接口由云端平台统一配置，实例里不能修改');
+        const b = await readBody(req).catch(() => ({}));
+        const rt = aiRuntime();
+        const baseUrl = String((b && b.baseUrl) || rt.baseUrl || '').trim();
+        const apiKey = String((b && b.apiKey) || rt.apiKey || '');
+        try {
+          const check = new URL(baseUrl);
+          if (!['http:', 'https:'].includes(check.protocol)) throw new Error();
+        } catch (e) {
+          throw new Error('请先填写以 http:// 或 https:// 开头的完整接口地址');
+        }
+        try {
+          const listed = await aiListModels({ baseUrl, apiKey, timeoutMs: 20000 });
+          log.info('ai', `模型列表已拉取 ${listed.count} 个（${listed.url}）`);
+          return ok(res, {
+            models: listed.models,
+            count: listed.count,
+            ms: listed.ms,
+            source: baseUrl,
+          });
+        } catch (e) {
+          throw new Error('拉取模型失败：' + (e && e.message ? e.message : String(e)));
+        }
+      }      if (parts[2] === 'sessions' && req.method === 'POST') {
         // 优化/修复：anjianhe —— 会话 key 统一成 s:/g:，并把没对上的 key 回给前端
         const b = await readBody(req);
         const keys = Array.isArray(b.keys) ? b.keys.map(String) : [];

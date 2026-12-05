@@ -24,6 +24,16 @@ function buildUrl(baseUrl) {
   return u + '/chat/completions';
 }
 
+// 模型列表地址：兼容 .../v1、完整 .../chat/completions 和已经写成 .../models 的地址。
+// 拉取模型只发 GET /models，不会改动用户的聊天配置。
+function buildModelsUrl(baseUrl) {
+  let u = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!u) throw new Error('未配置 AI 请求地址');
+  u = u.replace(/\/chat\/completions$/i, '');
+  if (/\/models$/i.test(u)) return u;
+  return u + '/models';
+}
+
 // 推理模型：先输出思考过程、且部分采样参数不支持
 function isReasoningModel(model) {
   const m = String(model || '').toLowerCase();
@@ -280,8 +290,60 @@ async function chat(ai, messages, opts = {}) {
   return r.content;
 }
 
+// 从 OpenAI 兼容的 GET /models 拉取模型名。
+// 只读接口：不改配置、不保存密钥；baseUrl/apiKey 可以由前端临时传入，
+// 这样用户在弹窗里填完就能拉列表，不必先保存。
+async function listModels(ai, opts = {}) {
+  const source = ai || {};
+  const url = buildModelsUrl(source.baseUrl);
+  const timeout = Number(opts.timeout || source.timeoutMs) > 0
+    ? Number(opts.timeout || source.timeoutMs) : 15000;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeout);
+  const t0 = Date.now();
+  try {
+    const headers = { Accept: 'application/json' };
+    if (source.apiKey) headers.Authorization = 'Bearer ' + source.apiKey;
+    const resp = await fetch(url, { method: 'GET', headers, signal: ac.signal });
+    const text = await resp.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) { /* 非 JSON：多半是网关的 HTML 错误页 */ }
+    if (!resp.ok) {
+      const detail = (json && ((json.error && (json.error.message || json.error.code)) || json.message))
+        || text.slice(0, 300);
+      throw new Error(`接口 ${resp.status}: ${detail}`);
+    }
+    if (!json) throw new Error('上游返回的不是 JSON: ' + text.slice(0, 200));
+    const raw = Array.isArray(json.data) ? json.data
+      : Array.isArray(json.models) ? json.models : [];
+    const seen = new Set();
+    const models = [];
+    for (let i = 0; i < raw.length; i++) {
+      const item = raw[i];
+      const id = typeof item === 'string' ? item
+        : item && (item.id || item.name || item.model);
+      const value = String(id || '').trim();
+      if (!value || seen.has(value)) continue;
+      seen.add(value);
+      models.push(value);
+    }
+    models.sort((a, b) => a.localeCompare(b));
+    if (!models.length) throw new Error('接口没有返回模型列表');
+    return { models, count: models.length, ms: Date.now() - t0, url };
+  } catch (e) {
+    if (e && e.name === 'AbortError') {
+      throw new Error(`拉取模型超时（${Math.round(timeout / 1000)} 秒）`);
+    }
+    throw new Error(describeFetchError(e, url));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = {
   chat, chatFull, buildUrl, buildBody, isReasoningModel, normalizeMessages, DEFAULT_TIMEOUT,
   // 多模态相关：识图功能在 webui 里要拼 content，测试也要能单独验
   normalizeContent, contentText, hasImage,
+  // 模型列表：WebUI 的「拉取模型」按钮使用
+  buildModelsUrl, listModels,
 };
