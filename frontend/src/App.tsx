@@ -2,7 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { Activity, ArrowLeft, ArrowRight, ChevronUp, Grid2X2, Home, List, MapPin, MessageCircle, Moon, Puzzle, RefreshCw, ShieldCheck, Sun, UserRound, X } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { layoutRect, layoutViewport } from './lib/displayScale';
-import { api } from './lib/api';
+import { api, post } from './lib/api';
 import { Button, EmptyState, ErrorState, LoadingState, ToastHost, toast } from './components/ui';
 import CloudUpdate from './components/CloudUpdate';
 import { useSlidingIndicator } from './components/useSlidingIndicator';
@@ -168,6 +168,22 @@ function Shell() {
 export default function App() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'unauthorized' | 'offline'>('loading');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function localToken() {
+    setBusy(true); setError('');
+    try {
+      const result: any = await post('/api/auth/local-token', {});
+      const value = String(result?.token || '').trim();
+      if (!value) throw new Error('服务端没有返回令牌');
+      await post('/api/auth/login', { token: value });
+      setStatus('ready');
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     const ac = new AbortController();
@@ -201,9 +217,15 @@ export default function App() {
     <section className="auth-card" aria-labelledby="local-heading">
       <div className="auth-card-heading"><span className="auth-access-icon"><ShieldCheck size={27} aria-hidden="true" /></span><h1 id="local-heading">连接本地服务</h1><p>{unauthorized ? '本机服务已启用访问令牌。' : '暂时连不上本机服务。'}</p></div>
       {unauthorized
-        ? <p className="muted">请用启动后端时终端打印的、带 <code>?token=...</code> 的地址打开本页面；也可以把本地 <code>webui.token</code> 改成你记得的值后重启后端。</p>
-        : <p className="muted">请先在电脑上启动 JZClientForNode 本地后端（默认 <code>http://127.0.0.1:8787</code>），再刷新本页。{error && <><br /><span className="field-error">{error}</span></>}</p>}
-      <Button onClick={() => location.reload()}>重新连接</Button>
+        ? <>
+          <p className="muted">本机服务已启用访问令牌。点下方「一键获取令牌」即可自动获取并登录；如果页面不是从本机直接打开，仍需使用终端打印的、带 <code>?token=...</code> 的地址。</p>
+          <div className="action-row">
+            <Button onClick={localToken} loading={busy} disabled={busy}>{busy ? '获取中…' : '一键获取令牌'}</Button>
+            <Button variant="ghost" onClick={() => location.reload()} disabled={busy}>重新连接</Button>
+          </div>
+        </>
+        : <><p className="muted">请先在电脑上启动 JZClientForNode 本地后端（默认 <code>http://127.0.0.1:8787</code>），再刷新本页。{error && <><br /><span className="field-error">{error}</span></>}</p><Button onClick={() => location.reload()}>重新连接</Button></>}
+      {unauthorized && error && <p className="field-error" role="alert">{error}</p>}
     </section>
     <footer className="app-footer auth-footer"><Signature /></footer>
   </div>;

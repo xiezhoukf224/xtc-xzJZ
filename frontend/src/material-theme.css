@@ -223,6 +223,9 @@ hr { margin-block: 24px; }
 .auth-card-heading > p { color: var(--md-on-surface-variant); font-size: 16px; line-height: 1.75; }
 .auth-card form > .button { min-height: 52px; margin-top: 24px; padding: 12px 20px; justify-content: center; font-size: 17px; }
 .auth-page .input { font-size: 16px; }
+.auth-token-row { display: flex; align-items: stretch; gap: 8px; }
+.auth-token-row .input { flex: 1; min-width: 0; }
+.auth-token-row .button { flex: none; white-space: nowrap; }
 .auth-note { margin-top: 20px; color: var(--md-on-surface-variant); font-size: 14px; }
 .auth-footer { margin-top: 24px; }
 .boot-screen { gap: 8px; background: var(--md-surface); }
@@ -257,6 +260,8 @@ hr { margin-block: 24px; }
   .auth-brand-image { width: 44px; height: 44px; }
   .auth-card { padding: 24px; border-radius: 24px; }
   .auth-card h1 { font-size: 28px; }
+  .auth-token-row { flex-direction: column; }
+  .auth-token-row .button { width: 100%; }
   .auth-theme { top: 16px; right: 16px; }
 }
 
