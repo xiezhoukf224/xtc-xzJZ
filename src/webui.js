@@ -484,13 +484,16 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
     return crypto.timingSafeEqual(x, y);
   }
 
-  function isAuthed(req) {
+  function isPanelAuthed(req) {
     const v = parseCookies(req)[AUTH_COOKIE];
     if (v && safeEqual(v, AUTH_HASH)) return true;
     // 也接受 Authorization: Bearer <token>，方便 curl / 脚本直接调 API
     const m = /^Bearer\s+(\S+)\s*$/i.exec(String(req.headers.authorization || ''));
-    if (m && safeEqual(m[1], AUTH_TOKEN)) return true;
-    return false;
+    return !!m && safeEqual(m[1], AUTH_TOKEN);
+  }
+
+  function isAuthed(req) {
+    return isPanelAuthed(req);
   }
 
   function authCookie() {
@@ -5292,6 +5295,18 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
           }
           res.setHeader('Cache-Control', 'no-store');
           log.info('webui', '本机登录页一键获取令牌');
+          return sendJson(res, 200, { ok: true, data: { token: AUTH_TOKEN } });
+        }
+        // 已登录后在「我的 → 访问令牌」查看，给插件或脚本授权用。
+        if (parts[2] === 'token' && req.method === 'GET') {
+          if (!isAuthed(req)) {
+            return sendJson(res, 401, { ok: false, unauthorized: true, error: '未授权，请先登录面板' });
+          }
+          if (!isPanelAuthed(req) && !isLocalDirectRequest(req)) {
+            return sendJson(res, 403, { ok: false, error: '请用面板访问令牌登录后查看，或在本机直接打开 WebUI' });
+          }
+          res.setHeader('Cache-Control', 'no-store');
+          log.info('webui', '已登录用户查看面板访问令牌');
           return sendJson(res, 200, { ok: true, data: { token: AUTH_TOKEN } });
         }
         if (parts[2] === 'login' && req.method === 'POST') {
