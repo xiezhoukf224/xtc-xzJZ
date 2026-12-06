@@ -5,8 +5,7 @@ import { layoutRect } from '../lib/displayScale';
 type IndicatorMode = 'navigation' | 'tabs';
 type IndicatorRect = { left: number; top: number; width: number; height: number };
 
-// One small background layer moves between controls. Geometry is read only on
-// selection/layout changes; WAAPI handles all intermediate animation frames.
+// 只在选中或布局变化时读几何，过渡交给 WAAPI。
 export function useSlidingIndicator(containerRef: RefObject<HTMLElement | null>, value: string | undefined, mode: IndicatorMode, layoutKey = '') {
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const valueRef = useRef(value); valueRef.current = value;
@@ -71,8 +70,6 @@ export function useSlidingIndicator(containerRef: RefObject<HTMLElement | null>,
       if (rect.top < scrollTop) nextTop = Math.max(0, rect.top - 4);
       else if (rect.top + rect.height > scrollTop + clientHeight) nextTop = rect.top + rect.height - clientHeight + 4;
     }
-    // Some full-width tab rows scroll in an outer wrapper (the My categories).
-    // Reveal the chosen control there too, without scrolling the whole page.
     let outerReveal: { element: HTMLElement; left: number } | null = null;
     if (reveal && mode === 'tabs') {
       let outer = container.parentElement;
@@ -89,7 +86,6 @@ export function useSlidingIndicator(containerRef: RefObject<HTMLElement | null>,
       }
     }
 
-    // All geometry reads precede writes, including interrupted animations.
     cancelAnimation();
     if (nextLeft !== scrollLeft) container.scrollLeft = nextLeft;
     if (nextTop !== scrollTop) container.scrollTop = nextTop;

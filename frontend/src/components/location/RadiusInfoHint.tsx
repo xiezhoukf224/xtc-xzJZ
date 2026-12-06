@@ -27,7 +27,7 @@ export default function RadiusInfoHint({ descriptionId, disabled = false }: { de
 
   function close(returnFocus = false) {
     openRef.current = false;
-    try { panel.current?.hidePopover?.(); } catch { /* Already closed or using the fallback. */ }
+    try { panel.current?.hidePopover?.(); } catch {}
     setExpanded(false);
     if (returnFocus) trigger.current?.focus({ preventScroll: true });
   }
@@ -57,7 +57,6 @@ export default function RadiusInfoHint({ descriptionId, disabled = false }: { de
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !openRef.current) return;
       event.preventDefault();
-      // This hint lives inside the area editor: one Escape closes only the hint.
       event.stopImmediatePropagation();
       close(true);
     };

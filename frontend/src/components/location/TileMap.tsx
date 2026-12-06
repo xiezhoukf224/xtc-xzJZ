@@ -218,7 +218,7 @@ export default function TileMap({ latitude, longitude, name = '手表位置', ra
         event.currentTarget.focus({ preventScroll: true });
         motion.stop();
         drag.current = { x: event.clientX, y: event.clientY, view: motion.current, moved: false, pointerId: event.pointerId };
-        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {  }
+        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
       }}
       onPointerMove={event => {
         if (disabled || !drag.current || drag.current.pointerId !== event.pointerId) return;

@@ -15,6 +15,10 @@ const accounts = require('./accounts');
 const { Store, REJECT_REASONS } = require('./store');
 const tenants = require('./tenants');
 const { PluginErrorLog } = require('./plugin-errors');
+const { UserThemeLibrary } = require('./user-themes');
+const { NotificationStore } = require('./notifications');
+const { MailQueue } = require('./mail-queue');
+const { BackupManager } = require('./backup');
 process.on('exit', () => { try { tenants.stopAll(); } catch (e) {  } });
 
 // 把请求整条转发给租户实例，并替他加上 Bearer 令牌（省掉第二次输令牌）
@@ -69,6 +73,14 @@ const INSTANCE_HOME = process.env.WATCH_HOME
   ? path.resolve(process.env.WATCH_HOME)
   : path.join(os.homedir(), '.watch-parent-cli');
 const pluginErrorLog = new PluginErrorLog(path.join(INSTANCE_HOME, 'plugin-errors.json'));
+const themeLibrary = new UserThemeLibrary(path.join(INSTANCE_HOME, 'user-themes.json'));
+const notificationStore = new NotificationStore(path.join(INSTANCE_HOME, 'notifications.json'));
+const mailQueue = new MailQueue(path.join(INSTANCE_HOME, 'mail-queue.json'));
+const backupManager = new BackupManager({
+  dataDir: INSTANCE_HOME,
+  backupDir: path.join(INSTANCE_HOME, 'backups'),
+  log,
+});
 
 const HTML_FILE = path.join(__dirname, 'webui.html');
 let htmlCache = null;
@@ -396,6 +408,18 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       },
       saveConfig: () => { try { device.save(cfg); } catch (e) { log.warn('plugin', '配置保存失败: ' + e.message); } },
       reportPluginError: (entry) => reportPluginError(entry),
+      notifySystem: (entry) => {
+        const tid = String(process.env.JZ_TENANT_USER || '').trim();
+        const owner = tid ? null : accounts.findByEmail(accounts.SUPER_EMAIL);
+        const userId = tid || (owner ? String(owner.id) : '');
+        if (!userId) return;
+        notifyUser(userId, Object.assign({
+          type: 'plugin',
+          title: '插件通知',
+          url: '/#/plugins',
+          key: 'plugin:' + String((entry && entry.pluginId) || '') + ':' + String((entry && entry.type) || ''),
+        }, entry));
+      },
     },
   });
 
@@ -499,6 +523,44 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
     return String(process.env.JZ_PLATFORM_URL || ('http://127.0.0.1:' + port)).replace(/\/+$/, '');
   }
 
+  function notifyUser(userId, input) {
+    const item = notificationStore.add(userId, input);
+    if (!item) return null;
+    if (!item.duplicate && !(input && input.silent)) {
+      const settings = notificationStore.settings(userId);
+      if (settings.webhookUrl) {
+        deliverWebhook(settings.webhookUrl, item).catch((e) => log.warn('notify', 'Webhook 推送失败: ' + (e && e.message ? e.message : e)));
+      }
+      if (settings.onebotKey) {
+        sendChat({ key: settings.onebotKey, kind: 'text', text: '【' + item.title + '】\n' + item.body })
+          .catch((e) => log.warn('notify', 'OneBot 通知失败: ' + (e && e.message ? e.message : e)));
+      }
+    }
+    return item;
+  }
+
+  async function deliverWebhook(url, item) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const r = await fetch(String(url), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: item.type,
+          title: item.title,
+          body: item.body,
+          url: item.url,
+          at: item.at,
+        }),
+        signal: controller.signal,
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function reportPluginError(input) {
     const entry = Object.assign({}, input || {});
     const tenantId = String(process.env.JZ_TENANT_USER || '').trim()
@@ -507,7 +569,17 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       const owner = accounts.findByEmail(accounts.SUPER_EMAIL);
       entry.userId = owner ? String(owner.id) : '';
       entry.userEmail = owner ? String(owner.email) : '';
-      pluginErrorLog.add(entry);
+      const saved = pluginErrorLog.add(entry);
+      if (saved && !saved.duplicate && entry.userId) {
+        notifyUser(entry.userId, {
+          type: 'plugin-error',
+          key: 'plugin-error:' + saved.pluginId,
+          title: '插件报错：' + (saved.pluginName || saved.pluginId),
+          body: saved.message,
+          url: '/#/plugins',
+          silent: true,
+        });
+      }
       return;
     }
     entry.userId = tenantId;
@@ -627,6 +699,51 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       return res.end(buf);
     }
 
+    if (action === 'notifications') {
+      const user = actingUser(req);
+      if (!user) return sendJson(res, 401, { ok: false, error: '未登录' });
+      if (req.method === 'GET' && !parts[3]) {
+        return ok(res, notificationStore.list(user.id, 30));
+      }
+      if (req.method === 'POST' && parts[3] === 'read') {
+        const b = await readBody(req);
+        return ok(res, { changed: notificationStore.read(user.id, b.id, !!b.all) });
+      }
+      throw new Error('接口不存在');
+    }
+
+    if (action === 'notification-settings') {
+      const user = actingUser(req);
+      if (!user) return sendJson(res, 401, { ok: false, error: '未登录' });
+      if (req.method === 'GET') return ok(res, notificationStore.settings(user.id));
+      if (req.method === 'POST') {
+        const b = await readBody(req);
+        return ok(res, notificationStore.saveSettings(user.id, b));
+      }
+      throw new Error('接口不存在');
+    }
+
+    if (action === 'themes') {
+      const user = actingUser(req);
+      if (!user) return sendJson(res, 401, { ok: false, error: '未登录' });
+      if (req.method === 'GET' && !parts[3]) {
+        return ok(res, { themes: themeLibrary.list(user.id) });
+      }
+      if (req.method === 'PUT' && !parts[3]) {
+        const b = await readBody(req);
+        return ok(res, { theme: themeLibrary.save(user.id, b.theme) });
+      }
+      if (req.method === 'POST' && parts[3] === 'sync') {
+        const b = await readBody(req);
+        return ok(res, { themes: themeLibrary.sync(user.id, b.themes) });
+      }
+      if (req.method === 'DELETE' && parts[3]) {
+        themeLibrary.remove(user.id, parts[3]);
+        return ok(res, { removed: true });
+      }
+      throw new Error('接口不存在');
+    }
+
     // 修改自己的商店昵称（2–20 字、唯一、禁止冒充管理员/官方）
     if (action === 'profile' && req.method === 'POST') {
       const user = actingUser(req);
@@ -736,6 +853,13 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       const item = store.submit(user, kind, buf, Object.assign({}, meta, {
         filename: String(query.get('filename') || meta.filename || fallbackName),
       }), (b, filename) => pluginMgr.inspect(b, filename));
+      notifyUser(user.id, {
+        type: 'submission',
+        key: 'submission:' + item.id,
+        title: '投稿已进入审核：' + String(item.name || item.itemId),
+        body: '类型：' + (kind === 'plugin' ? '插件' : kind === 'theme' ? '主题' : '字体') + ' · 版本 v' + String(item.version || '1.0.0'),
+        url: '/#/store?tab=my',
+      });
       return ok(res, { submission: item });
     }
 
@@ -2903,10 +3027,9 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
     return kind === 'plugin' ? '插件' : kind === 'theme' ? '主题' : kind === 'font' ? '字体' : '条目';
   }
 
-  async function sendReviewMail(submission) {
+  function reviewMailPayload(submission) {
     const email = String(submission && submission.authorEmail || '').trim();
     if (!email) return { skipped: '没有作者邮箱' };
-    if (!accounts.smtpConfigured()) return { skipped: 'SMTP 未配置' };
     const approved = submission.status === 'approved';
     const label = reviewKindLabel(submission.kind);
     const name = String(submission.name || submission.itemId || '未命名');
@@ -2923,11 +3046,18 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
     try { base = store.publicBaseUrl(); } catch (e) { base = ''; }
     if (base) lines.push('', '查看商店：' + base + '/#/store');
     if (!approved) lines.push('', '可以修改文件后，在 WebUI 的「商店 → 我的投稿」里重新提交。');
-    await accounts.sendMail({
+    return {
       to: email,
       subject: `JZClient 商店审核${approved ? '通过' : '未通过'}：${name}`,
       text: lines.join('\n'),
-    });
+    };
+  }
+
+  async function sendReviewMail(submission) {
+    if (!accounts.smtpConfigured()) return { skipped: 'SMTP 未配置' };
+    const mail = reviewMailPayload(submission);
+    if (mail.skipped) return mail;
+    await accounts.sendMail(mail);
     return { ok: true };
   }
 
@@ -3036,6 +3166,7 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         const q = new URL(req.url, 'http://local').searchParams;
         return ok(res, {
           ...pluginErrorLog.summary(),
+          groups: pluginErrorLog.groups({ since: Number(q.get('since') || 0) || undefined }),
           errors: pluginErrorLog.list({
             userId: q.get('userId') || '',
             pluginId: q.get('pluginId') || '',
@@ -3046,6 +3177,41 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       if (req.method === 'DELETE') {
         pluginErrorLog.clear();
         return ok(res, { cleared: true });
+      }
+    }
+
+    if (parts[2] === 'mail-queue') {
+      if (req.method === 'GET') return ok(res, { queue: mailQueue.list(100) });
+      if (req.method === 'POST' && parts[3] === 'retry') {
+        const result = await mailQueue.run((mail) => accounts.sendMail(mail));
+        return ok(res, result);
+      }
+    }
+
+    if (parts[2] === 'backups') {
+      if (req.method === 'GET') return ok(res, { backups: backupManager.list() });
+      if (req.method === 'POST' && !parts[3]) {
+        if (admin.role !== 'super') throw new Error('只有超级管理员能创建备份');
+        const b = await readBody(req);
+        return ok(res, { backup: backupManager.create({ label: b.label || '手动备份', reason: 'manual' }) });
+      }
+      if (req.method === 'POST' && parts[3] && parts[4] === 'restore') {
+        if (admin.role !== 'super') throw new Error('只有超级管理员能恢复备份');
+        const b = await readBody(req);
+        const result = backupManager.restore(parts[3], b.confirm);
+        try {
+          const fresh = device.load();
+          Object.keys(cfg).forEach((key) => { delete cfg[key]; });
+          Object.assign(cfg, fresh);
+          device.save(cfg);
+        } catch (e) {
+          log.warn('backup', '配置已写回，但热加载失败，重启后生效: ' + (e && e.message ? e.message : e));
+        }
+        return ok(res, result);
+      }
+      if (req.method === 'DELETE' && parts[3]) {
+        if (admin.role !== 'super') throw new Error('只有超级管理员能删除备份');
+        return ok(res, { removed: backupManager.remove(parts[3]) });
       }
     }
 
@@ -3169,6 +3335,18 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         if (parts[5] === 'review' && req.method === 'POST') {
           const b = await readBody(req);
           const submission = store.review(actor, id, b.action, b);
+          const approved = submission.status === 'approved';
+          if (submission.authorId) {
+            notifyUser(submission.authorId, {
+              type: 'review',
+              key: 'review:' + submission.id,
+              title: (approved ? '投稿已通过：' : '投稿未通过：') + String(submission.name || submission.itemId || ''),
+              body: approved
+                ? '版本 v' + String(submission.version || '1.0.0') + ' 已通过审核，可在商店查看。'
+                : '驳回原因：' + String(submission.rejectReason || submission.reviewNote || '未填写原因'),
+              url: '/#/store?tab=my',
+            });
+          }
           const mailQueued = !!(submission.authorEmail && accounts.smtpConfigured());
           if (mailQueued) {
             sendReviewMail(submission)
@@ -3176,13 +3354,27 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
                 if (r && r.skipped) log.info('store', '审核邮件未发送: ' + r.skipped + ' submission=' + submission.id);
                 else log.info('store', '审核邮件已发送: ' + submission.authorEmail + ' submission=' + submission.id);
               })
-              .catch((e) => log.warn('store', '审核邮件发送失败 ' + submission.authorEmail + ': ' + (e && e.message ? e.message : e)));
+              .catch((e) => {
+                const mail = reviewMailPayload(submission);
+                if (mail.to) mailQueue.add(mail, e);
+                log.warn('store', '审核邮件发送失败，已进入重试队列 ' + submission.authorEmail + ': ' + (e && e.message ? e.message : e));
+              });
           }
           return ok(res, { submission, mailQueued });
         }
         if (parts[5] === 'hide' && req.method === 'POST') {
           const b = await readBody(req);
-          return ok(res, { submission: store.hide(actor, id, b.hidden !== false) });
+          const submission = store.hide(actor, id, b.hidden !== false);
+          if (submission.authorId) {
+            notifyUser(submission.authorId, {
+              type: 'store',
+              key: 'hide:' + submission.id,
+              title: (b.hidden !== false ? '已下架：' : '已重新上架：') + String(submission.name || submission.itemId),
+              body: b.hidden !== false ? '商店条目已下架，修改后可重新投稿。' : '商店条目已恢复上架。',
+              url: '/#/store?tab=my',
+            });
+          }
+          return ok(res, { submission });
         }
         if (parts[5] === 'official' && req.method === 'POST') {
           const b = await readBody(req);
@@ -3572,6 +3764,19 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         stack: b.stack,
         at: b.at,
       });
+      if (saved && !saved.duplicate) {
+        const owner = accounts.findByEmail(accounts.SUPER_EMAIL);
+        if (owner) {
+          notifyUser(owner.id, {
+            type: 'plugin-error',
+            key: 'plugin-error-tenant:' + ticket.u + ':' + saved.pluginId,
+            title: '租户插件报错：' + (saved.pluginName || saved.pluginId),
+            body: (user ? user.email + ' · ' : '') + saved.message,
+            url: '/xiezhoukf224',
+            silent: true,
+          });
+        }
+      }
       return ok(res, { accepted: !!saved, deduped: !!saved && saved.at !== Number(b.at || 0) });
     }
 
@@ -3804,6 +4009,11 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
         return ok(res, await checkUpdate(query.get('force') === '1'));
       }
       if (parts[2] === 'apply' && req.method === 'POST') {
+        try {
+          backupManager.create({ label: '升级前自动快照', reason: 'pre-update' });
+        } catch (e) {
+          log.warn('backup', '升级前快照失败，继续升级: ' + (e && e.message ? e.message : e));
+        }
         return ok(res, await applyUpdate());
       }
       throw new Error('接口不存在');
@@ -6037,6 +6247,9 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
   });
 
   linkLib.startAutoRefresh(cfg, log);
+  mailQueue.start((mail) => accounts.sendMail(mail), 60000);
+  // 启动后先把上次没发出去的审核邮件补发一轮
+  mailQueue.run((mail) => accounts.sendMail(mail)).catch(() => {});
 
   return {
     server,
@@ -6065,6 +6278,7 @@ async function startWebUI({ cfg, port = 8787, host = '0.0.0.0', token, ticketSec
       server.close(async () => {
         try { pluginMgr.closeAll(); } catch (e) {  }
         try { linkLib.stopAutoRefresh(); } catch (e) {  }
+        try { mailQueue.stop(); } catch (e) {  }
         for (const inst of onebots.values()) {
           try { await inst.close(); } catch (e) {  }
         }

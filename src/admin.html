@@ -39,6 +39,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13p
 .store-item{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
 .store-item-main{min-width:0;display:flex;flex-direction:column;gap:3px}.store-item-main p{margin:0;color:var(--mut);font-size:12px}
 .store-item-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.error-trend{display:flex;align-items:flex-end;gap:2px;height:42px;margin-top:6px}.error-trend i{display:block;width:8px;min-height:2px;border-radius:3px 3px 0 0;background:var(--bad,#d33)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;z-index:10}
 .modal-card{width:min(900px,100%);max-height:90vh;overflow:auto;background:#111116;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 30px 90px rgba(0,0,0,.6)}
 .modal-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
@@ -83,6 +84,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13p
         <button data-sec="pluginErrors">插件错误 <span class="tag bad" id="pluginErrorNav"></span></button>
         <button data-sec="categories" id="navCategories">分类</button>
         <button data-sec="users">用户</button>
+        <button data-sec="backups">备份与回滚</button>
         <button data-sec="settings" id="navSettings">设置</button>
       </nav>
     </div>
@@ -125,10 +127,22 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13p
     <section id="sec-pluginErrors" class="hidden">
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px">
-          <div><h2>插件错误</h2><p class="sub" style="margin:4px 0 0">云端用户从商店安装的插件运行出错时自动回传。同一用户、同一插件的同一条错误 60 秒内只保留一条。</p></div>
+          <div><h2>插件错误</h2><p class="sub" style="margin:4px 0 0">按插件 ID + 错误指纹聚合，展示 24 小时趋势与受影响用户。5 分钟内同一插件报错 20 次会自动停用。</p></div>
           <div class="row"><button class="ghost" id="pluginErrorsRefresh">刷新</button><button class="ghost" id="pluginErrorsClear">清空</button></div>
         </div>
+        <div id="pluginErrorGroups"></div>
         <div id="pluginErrorsList"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>邮件重试队列</h2><p class="sub" style="margin:4px 0 0">审核邮件发送失败会自动落盘，按指数退避重试，最多 5 次。</p></div><button class="ghost" id="mailQueueRetry">立即重试</button></div>
+        <div id="mailQueueList"></div>
+      </div>
+    </section>
+
+    <section id="sec-backups" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>备份与回滚</h2><p class="sub" style="margin:4px 0 0">备份配置、商店、插件数据、用户、主题与通知。恢复前会自动再做一次快照。</p></div><button id="backupCreate">立即备份</button></div>
+        <div id="backupList"></div>
       </div>
     </section>
 
@@ -185,7 +199,7 @@ label.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13p
 <div id="modal" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true"><div id="modalContent"></div></div></div>
 
 <script>
-var state = { me: null, info: null, section: 'announcements', summary: null, store: [], categories: null, pluginErrors: [] };
+var state = { me: null, info: null, section: 'announcements', summary: null, store: [], categories: null, pluginErrors: [], pluginGroups: [], backups: [], mailQueue: [] };
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show')},2400); }
@@ -268,14 +282,16 @@ async function loadAll(){
   if(state.section==='store') await loadStore();
   if(state.section==='categories') await loadCategories();
   if(state.section==='settings') await loadSettings();
+  if(state.section==='backups') await loadBackups();
 }
 function switchSection(sec){
   state.section=sec;
-  ['announcements','store','pluginErrors','categories','users','settings'].forEach(function(k){ $('sec-'+k).classList.toggle('hidden', k!==sec); });
+  ['announcements','store','pluginErrors','categories','users','backups','settings'].forEach(function(k){ $('sec-'+k).classList.toggle('hidden', k!==sec); });
   document.querySelectorAll('.nav [data-sec]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sec')===sec); });
   if(sec==='store') loadStore();
-  if(sec==='pluginErrors') loadPluginErrors();
+  if(sec==='pluginErrors') { loadPluginErrors(); loadMailQueue(); }
   if(sec==='categories') loadCategories();
+  if(sec==='backups') loadBackups();
   if(sec==='settings') loadSettings();
 }
 
@@ -320,20 +336,63 @@ async function loadPluginErrors(){
   try{
     var d=await api('/api/admin/plugin-errors');
     state.pluginErrors=d.errors||[];
+    state.pluginGroups=d.groups||[];
     $('pluginErrorNav').textContent=d.total?String(d.total):'';
     renderPluginErrors();
   }catch(e){ $('pluginErrorsList').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
 }
 function renderPluginErrors(){
+  var groups=state.pluginGroups||[];
+  $('pluginErrorGroups').innerHTML=groups.length?'':'';
+  groups.slice(0, 12).forEach(function(g){
+    var bars=(g.hourly||[]).map(function(n){ return '<i style="height:'+Math.max(2, Math.min(40, Number(n||0)*3))+'px" title="'+n+' 次"></i>'; }).join('');
+    var el=document.createElement('div'); el.className='store-item';
+    el.innerHTML='<div class="store-item-main"><h3>'+esc(g.pluginName||g.pluginId)+' <span class="tag bad">'+Number(g.count||1)+' 次</span></h3><p>指纹 '+esc(g.fingerprint)+' · 影响 '+Number(g.users||0)+' 个用户 · 版本 '+(g.versions&&g.versions.length?esc(g.versions.join(', ')):'—')+'</p><p>'+esc(g.message)+'</p><div class="error-trend" aria-label="24 小时趋势">'+bars+'</div></div>';
+    $('pluginErrorGroups').appendChild(el);
+  });
   var list=state.pluginErrors||[];
   $('pluginErrorsList').innerHTML=list.length?'':'<p class="muted">还没有收到插件错误。</p>';
   list.forEach(function(item){
     var el=document.createElement('div'); el.className='store-item';
     var who=item.userEmail||item.userId||'本机';
     var stack=item.stack?'<details style="margin-top:6px"><summary class="muted">堆栈</summary><pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0">'+esc(item.stack)+'</pre></details>':'';
-    el.innerHTML='<div class="store-item-main"><h3>'+esc(item.pluginName||item.pluginId)+' <span class="tag bad">错误</span></h3><p>用户 '+esc(who)+' · 插件 ID '+esc(item.pluginId)+' · v'+esc(item.version||'—')+' · '+new Date(item.at).toLocaleString()+'</p><p>'+esc(item.message)+'</p>'+stack+'</div>';
+    el.innerHTML='<div class="store-item-main"><h3>'+esc(item.pluginName||item.pluginId)+' <span class="tag bad">错误</span>'+(Number(item.count||1)>1?' <span class="tag warn">x'+Number(item.count)+'</span>':'')+'</h3><p>用户 '+esc(who)+' · 插件 ID '+esc(item.pluginId)+' · v'+esc(item.version||'—')+' · '+new Date(item.at).toLocaleString()+'</p><p>'+esc(item.message)+'</p>'+stack+'</div>';
     $('pluginErrorsList').appendChild(el);
   });
+}
+async function loadMailQueue(){
+  try{
+    var d=await api('/api/admin/mail-queue');
+    state.mailQueue=d.queue||[];
+    $('mailQueueList').innerHTML=state.mailQueue.length?'':'<p class="muted">队列为空。</p>';
+    state.mailQueue.forEach(function(item){
+      var el=document.createElement('div'); el.className='store-item';
+      el.innerHTML='<div class="store-item-main"><h3>'+esc(item.subject||'(无主题)')+'</h3><p>收件人 '+esc(item.to)+' · 第 '+Number(item.attempts||0)+' 次 · 下次 '+new Date(Number(item.nextAt||0)).toLocaleString()+'</p>'+(item.lastError?'<p class="muted">'+esc(item.lastError)+'</p>':'')+'</div>';
+      $('mailQueueList').appendChild(el);
+    });
+  }catch(e){ $('mailQueueList').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+async function loadBackups(){
+  try{
+    var d=await api('/api/admin/backups');
+    state.backups=d.backups||[];
+    $('backupList').innerHTML=state.backups.length?'':'<p class="muted">还没有备份。</p>';
+    state.backups.forEach(function(item){
+      var el=document.createElement('div'); el.className='store-item';
+      el.innerHTML='<div class="store-item-main"><h3>'+esc(item.label||'备份')+' <span class="tag">'+fmtSize(item.size)+'</span></h3><p>'+esc(item.id)+' · '+new Date(item.createdAt).toLocaleString()+' · '+Number((item.files||[]).length)+' 项</p></div><div class="row"><button class="ghost" data-restore="'+esc(item.id)+'">恢复</button><button class="danger" data-delbackup="'+esc(item.id)+'">删除</button></div>';
+      $('backupList').appendChild(el);
+    });
+    $('backupList').querySelectorAll('[data-restore]').forEach(function(b){ b.onclick=function(){ restoreBackup(b.getAttribute('data-restore')); }; });
+    $('backupList').querySelectorAll('[data-delbackup]').forEach(function(b){ b.onclick=async function(){ if(!confirm('删除这个备份？'))return; try{ await api('/api/admin/backups/'+encodeURIComponent(b.getAttribute('data-delbackup')),{method:'DELETE'}); toast('已删除'); loadBackups(); }catch(e){ toast(e.message); } }; });
+  }catch(e){ $('backupList').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+async function restoreBackup(id){
+  var input=prompt('恢复会覆盖当前配置、商店和插件数据。请输入备份 ID 确认：');
+  if(input!==id){ if(input!==null) toast('确认值不正确'); return; }
+  try{
+    await api('/api/admin/backups/'+encodeURIComponent(id)+'/restore',{method:'POST',body:{confirm:id}});
+    toast('已恢复；部分服务重启后完全生效'); loadBackups();
+  }catch(e){ toast(e.message); }
 }
 async function loadStore(){
   try{
@@ -482,7 +541,9 @@ document.querySelectorAll('.nav [data-sec]').forEach(function(b){ b.onclick=func
 $('saveBtn').onclick=saveAnnouncement; $('cancelBtn').onclick=resetAnnouncement;
 $('storeRefresh').onclick=loadStore; $('storeSearchBtn').onclick=loadStore;
 $('pluginErrorsRefresh').onclick=loadPluginErrors;
-$('pluginErrorsClear').onclick=async function(){ if(!confirm('清空全部插件错误记录？'))return; try{ await api('/api/admin/plugin-errors',{method:'DELETE'}); toast('已清空'); state.pluginErrors=[]; renderPluginErrors(); $('pluginErrorNav').textContent=''; }catch(e){ toast(e.message); } };
+$('pluginErrorsClear').onclick=async function(){ if(!confirm('清空全部插件错误记录？'))return; try{ await api('/api/admin/plugin-errors',{method:'DELETE'}); toast('已清空'); state.pluginErrors=[]; state.pluginGroups=[]; renderPluginErrors(); $('pluginErrorNav').textContent=''; }catch(e){ toast(e.message); } };
+$('mailQueueRetry').onclick=async function(){ try{ var r=await api('/api/admin/mail-queue/retry',{method:'POST'}); toast('重试完成：成功 '+Number(r.sent||0)+'，失败 '+Number(r.failed||0)); loadMailQueue(); }catch(e){ toast(e.message); } };
+$('backupCreate').onclick=async function(){ var label=prompt('备份备注（可留空）','手动备份'); if(label===null)return; try{ await api('/api/admin/backups',{method:'POST',body:{label:label||'手动备份'}}); toast('备份已创建'); loadBackups(); }catch(e){ toast(e.message); } };
 $('storeStatus').onchange=loadStore; $('storeKind').onchange=loadStore;
 $('storeQuery').addEventListener('keydown',function(e){ if(e.key==='Enter')loadStore(); });
 document.querySelectorAll('[data-savecat]').forEach(function(b){ b.onclick=function(){ saveCategory(b.getAttribute('data-savecat')); }; });

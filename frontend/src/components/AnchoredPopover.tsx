@@ -4,7 +4,6 @@ import { Button } from './ui';
 import './anchored-popover.css';
 import { layoutRect, layoutViewport, uiScale } from '../lib/displayScale';
 
-/** A nonmodal, downward detail surface. The top layer keeps its parent unchanged. */
 export default function AnchoredPopover({ title, icon, children, className = '' }: {
   title: string; icon?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
@@ -29,8 +28,6 @@ export default function AnchoredPopover({ title, icon, children, className = '' 
       const scrolling = document.scrollingElement || document.documentElement;
       const missingRoom = Math.max(0, (window.scrollY + moveBy * scale - (scrolling.scrollHeight - window.innerHeight)) / scale);
       if (missingRoom > 0) {
-        // Add room after the app, so a downward panel stays readable at the page end.
-        // This spacer never participates in either dashboard card's layout.
         const spacer = document.createElement('div');
         spacer.className = 'anchored-popover-page-room';
         spacer.setAttribute('aria-hidden', 'true');

@@ -1,5 +1,3 @@
-// 自定义主题：只在本机浏览器里生效的 JSON + CSS 包。
-// 主题文件不会上传服务器；导入后保存在 localStorage，刷新页面后继续生效。
 export type ThemeBase = 'light' | 'dark';
 export type Theme = 'light' | 'dark' | `custom:${string}`;
 
@@ -24,11 +22,42 @@ export type CustomTheme = {
 };
 
 export const CUSTOM_THEMES_KEY = 'jz_custom_themes';
+export const THEME_KEY = 'jz_theme';
 export const THEME_DOC_URL = 'https://github.com/xiezhoukf224/xtc-xzJZ/blob/webui/docs/themes.md';
 
-const MAX_CSS = 100 * 1024;
+function ownerKey(base: string, ownerId?: string) {
+  const owner = String(ownerId || '').trim();
+  return owner ? `${base}:${owner}` : base;
+}
+
+export function themeStorageKey(ownerId?: string) {
+  return ownerKey(THEME_KEY, ownerId);
+}
+
+function readCustomThemes(key: string): CustomTheme[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => {
+        try { return normalizeCustomTheme(item); } catch { return null; }
+      })
+      .filter((item): item is CustomTheme => !!item);
+  } catch {
+    return [];
+  }
+}
+
+
+const MAX_CSS = 512 * 1024;
 const MAX_VARIABLES = 100;
 const MAX_VALUE = 500;
+
+function checkCss(css: string) {
+  if (/@import\b/i.test(css)) throw new Error('主题 CSS 禁止使用 @import');
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -48,10 +77,6 @@ function normalizePreview(value: unknown): ThemePreview | undefined {
   return Object.keys(preview).length ? preview : undefined;
 }
 
-/**
- * 把用户导入的 JSON 校验成可保存的主题。
- * 有错直接抛出中文原因，导入界面会原样显示。
- */
 export function normalizeCustomTheme(input: unknown): CustomTheme {
   if (!isRecord(input)) throw new Error('主题文件必须是一个 JSON 对象');
   const id = text(input.id, 48).toLowerCase();
@@ -80,12 +105,14 @@ export function normalizeCustomTheme(input: unknown): CustomTheme {
   if (input.css != null && String(input.css).length > MAX_CSS) {
     throw new Error(`css 不能超过 ${Math.round(MAX_CSS / 1024)} KB`);
   }
+  checkCss(rawCss);
   if (!variables.length && !rawCss) throw new Error('至少提供 variables 或 css 其中一项');
 
   const generated = variables.length
     ? `:root[data-custom-theme="${id}"] {\n${variables.map(([key, value]) => `  ${key}: ${value};`).join('\n')}\n}`
     : '';
   const css = [generated, rawCss].filter(Boolean).join('\n\n');
+  checkCss(css);
   const themeColor = text(input.themeColor, 100);
   const preview = normalizePreview(input.preview);
   const createdAt = Number(input.createdAt);
@@ -104,33 +131,31 @@ export function normalizeCustomTheme(input: unknown): CustomTheme {
   };
 }
 
-export function loadCustomThemes(): CustomTheme[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_THEMES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => {
-        try { return normalizeCustomTheme(item); } catch { return null; }
-      })
-      .filter((item): item is CustomTheme => !!item);
-  } catch {
-    return [];
-  }
+export function loadCustomThemes(ownerId?: string, allowLegacy = false): CustomTheme[] {
+  const scoped = readCustomThemes(ownerKey(CUSTOM_THEMES_KEY, ownerId));
+  if (!allowLegacy || !ownerId) return scoped;
+  let hasScoped = false;
+  try { hasScoped = localStorage.getItem(ownerKey(CUSTOM_THEMES_KEY, ownerId)) !== null; } catch {}
+  if (hasScoped) return scoped;
+  const legacy = readCustomThemes(CUSTOM_THEMES_KEY);
+  if (legacy.length) saveCustomThemes(legacy, ownerId);
+  return legacy;
 }
 
-export function saveCustomThemes(themes: CustomTheme[]) {
-  try { localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(themes)); } catch { /* 浏览器禁用存储时只影响持久化 */ }
+export function saveCustomThemes(themes: CustomTheme[], ownerId?: string) {
+  try {
+    localStorage.setItem(ownerKey(CUSTOM_THEMES_KEY, ownerId), JSON.stringify(themes));
+  } catch {}
 }
 
-export function initialTheme(themes: CustomTheme[]): Theme {
+export function initialTheme(themes: CustomTheme[], ownerId?: string, allowLegacy = false): Theme {
   try {
-    const stored = localStorage.getItem('jz_theme') || '';
+    let stored = localStorage.getItem(themeStorageKey(ownerId)) || '';
+    if (!stored && allowLegacy && ownerId) stored = localStorage.getItem(THEME_KEY) || '';
     if (stored === 'light' || stored === 'dark') return stored;
     if (stored.startsWith('custom:') && themes.some((theme) => `custom:${theme.id}` === stored)) {
       return stored as Theme;
     }
-  } catch { /* 忽略 */ }
+  } catch {}
   return 'dark';
 }

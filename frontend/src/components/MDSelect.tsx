@@ -20,7 +20,6 @@ function optionsOf(children: React.ReactNode, group?: string, disabled = false):
   });
 }
 
-/** A themed select-only combobox, retaining a native value for form submission. */
 const MDSelect = forwardRef<HTMLSelectElement, Props>(function MDSelect({ children, value, defaultValue, className = '', onChange, onInvalid, disabled, id, ...props }, forwardedRef) {
   const options = optionsOf(children);
   const [internal, setInternal] = useState(() => String(defaultValue ?? options.find(option => !option.disabled)?.value ?? ''));
@@ -85,7 +84,6 @@ const MDSelect = forwardRef<HTMLSelectElement, Props>(function MDSelect({ childr
       const control = element as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
       return control.willValidate && !control.validity.valid;
     });
-    // Form validation fires for every invalid field; keep focus on the first.
     if (!firstInvalid || firstInvalid === event.currentTarget) {
       show();
       trigger.current?.focus({ preventScroll: true });

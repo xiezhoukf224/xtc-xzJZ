@@ -3,7 +3,6 @@ import { UserRound } from 'lucide-react';
 import { api } from '../lib/api';
 import { safeUrl } from '../lib/utils';
 
-/** Uses the existing, authenticated avatar endpoint, also supported by older servers. */
 export default function WatchAvatar({ watchId, chatKey, name = '手表', className = '', url }: { watchId?: string; chatKey?: string; name?: string; className?: string; url?: string }) {
   const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
   const [failed, setFailed] = useState('');

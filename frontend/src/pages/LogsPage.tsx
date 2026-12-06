@@ -99,13 +99,13 @@ export default function LogsPage() {
           const response = JSON.parse(event.data);
           if (!pausedRef.current) reset(response);
           if (response?.level) setLevel(response.level);
-        } catch { /* Ignore incomplete events and keep the stream available. */ }
+        } catch {}
       });
       stream.onmessage = (event) => {
         received = true;
         if (stopped) return;
         setTransport('sse');
-        try { append([JSON.parse(event.data)]); } catch { /* The next event is independent. */ }
+        try { append([JSON.parse(event.data)]); } catch {}
       };
       stream.onerror = () => {
         if (stopped) return;

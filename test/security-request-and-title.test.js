@@ -113,9 +113,13 @@ test('前端渲染用户可控内容一律走 React 转义，不绕过', () => {
 
 test('构建产物里的手表名走 React 文本节点，而不是拼 HTML', () => {
   const html = fs.readFileSync(path.join(__dirname, '../src/webui.html'), 'utf8');
-  const idx = html.indexOf('integration-onebot-panel');
+  const match = /\/assets\/(app\.[0-9a-f]{10}\.js)/.exec(html);
+  const bundle = match
+    ? fs.readFileSync(path.join(__dirname, '../src/assets', match[1]), 'utf8')
+    : html;
+  const idx = bundle.indexOf('integration-onebot-panel');
   assert.ok(idx > 0, '打包产物里找不到 OneBot 面板，说明前端没构建或者类名改了');
-  const slice = html.slice(idx, idx + 20000);
+  const slice = bundle.slice(idx, idx + 20000);
   assert.doesNotMatch(slice, /\.innerHTML\s*=/, 'OneBot 面板附近出现了 innerHTML 赋值');
 });
 

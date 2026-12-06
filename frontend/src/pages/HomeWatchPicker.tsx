@@ -34,7 +34,6 @@ export default function HomeWatchPicker({ watches, selectedId, onSelect, onInfo,
   const [expanded, setExpanded] = useState(false);
   const selected = watches.find(watch => String(watch.watchId) === selectedId);
   const primary = variant === 'compact' ? (selected ? [selected] : watches.slice(0, 1)) : watches.slice(0, 2);
-  // Keep the active device visible after it is chosen from the overflow list.
   if (variant !== 'compact' && selected && !primary.some(watch => String(watch.watchId) === selectedId)) primary[1] = selected;
   const remaining = watches.filter(watch => !primary.some(item => String(item.watchId) === String(watch.watchId)));
   const showFullName = watches.length === 1;

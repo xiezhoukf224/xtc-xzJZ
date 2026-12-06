@@ -696,6 +696,7 @@ class PluginManager {
     this.errorSeen = new Map();
     this.errorWindowAt = 0;
     this.errorWindowCount = 0;
+    this.errorBursts = new Map();
     this.started = false;
   }
 
@@ -713,6 +714,22 @@ class PluginManager {
     if (off && i < 0) list.push(String(id));
     if (!off && i >= 0) list.splice(i, 1);
     p.disabled = list;
+  }
+
+  autoDisabledSet() {
+    const p = this.cfg.plugins || {};
+    return new Set(Array.isArray(p.autoDisabled) ? p.autoDisabled.map(String) : []);
+  }
+
+  isAutoDisabled(id) { return this.autoDisabledSet().has(String(id)); }
+
+  setAutoDisabled(id, on) {
+    const p = this.cfg.plugins || (this.cfg.plugins = {});
+    const list = Array.isArray(p.autoDisabled) ? p.autoDisabled.map(String) : [];
+    const i = list.indexOf(String(id));
+    if (on && i < 0) list.push(String(id));
+    if (!on && i >= 0) list.splice(i, 1);
+    p.autoDisabled = list;
   }
 
   managedSet() {
@@ -765,6 +782,19 @@ class PluginManager {
       }
     } catch (e) {
       log.warn('plugin', '错误回传失败: ' + (e && e.message ? e.message : e));
+    }
+
+    const key = String(plugin.id);
+    const burst = this.errorBursts.get(key) || { count: 0, since: now };
+    if (now - burst.since > 5 * 60000) {
+      burst.count = 0;
+      burst.since = now;
+    }
+    burst.count += 1;
+    this.errorBursts.set(key, burst);
+    if (burst.count >= 20 && !this.isDisabled(key)) {
+      log.warn('plugin', `插件 ${key} 5 分钟内报错 ${burst.count} 次，自动停用`);
+      this.disable(key, { auto: true }).catch((e) => log.warn('plugin', '自动停用失败: ' + (e && e.message ? e.message : e)));
     }
   }
 
@@ -854,6 +884,7 @@ class PluginManager {
         configValues: p.manifest.config.length ? p.configAll(p) : {},
         loaded: p.loaded,
         disabled: this.isDisabled(p.id),
+        autoDisabled: this.isAutoDisabled(p.id),
         managed: this.isManaged(p.id),
         error: p.error || this.lastError.get(p.id) || '',
         loadedAt: p.loadedAt || 0,
@@ -871,17 +902,32 @@ class PluginManager {
     const p = this.get(id);
     if (!p) throw new Error('插件不存在');
     this.setDisabled(p.id, false);
+    this.setAutoDisabled(p.id, false);
     this.saveCfg();
+    this.errorBursts.delete(String(p.id));
     if (!p.loaded) await this.reload(p.id);
     return this.list();
   }
 
-  async disable(id) {
+  async disable(id, options) {
     const p = this.get(id);
     if (!p) throw new Error('插件不存在');
+    const auto = !!(options && options.auto);
     this.setDisabled(p.id, true);
+    this.setAutoDisabled(p.id, auto);
     this.saveCfg();
     p.unload();
+    if (auto && typeof this.host.notifySystem === 'function') {
+      try {
+        this.host.notifySystem({
+          type: 'plugin-auto-disable',
+          title: '插件已自动停用',
+          body: String(p.manifest && p.manifest.name || p.id) + ' 短时间内报错过多，已自动停用；更新版本或手动启用后解除。',
+          pluginId: String(p.id),
+        });
+      } catch (e) {
+      }
+    }
     return this.list();
   }
 
@@ -1045,8 +1091,10 @@ class PluginManager {
 
       const p = new Plugin(this, target, manifest, false);
       this.plugins.set(manifest.id, p);
-      // 覆盖安装默认当成「用户想用它」，把禁用标记清掉
+      // 覆盖安装默认当成「用户想用它」，把禁用标记和自动停用标记一起清掉
       this.setDisabled(manifest.id, false);
+      this.setAutoDisabled(manifest.id, false);
+      this.errorBursts.delete(String(manifest.id));
       this.setManaged(manifest.id, by === 'platform');
       this.saveCfg();
 
@@ -1091,6 +1139,8 @@ class PluginManager {
     // 数据目录跟着插件目录一起删。要留档的话用户得自己先备份
     fs.rmSync(p.dir, { recursive: true, force: true });
     this.setDisabled(p.id, false);
+    this.setAutoDisabled(p.id, false);
+    this.errorBursts.delete(String(p.id));
     this.setManaged(p.id, false);
     this.saveCfg();
     log.info('plugin', `已卸载插件 ${p.id}`);

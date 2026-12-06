@@ -16,7 +16,6 @@ export function validMapView(view: MapView): MapView {
   };
 }
 
-/** Offset is measured from the visible viewport center, in CSS pixels. */
 export function pointAtOffset(view: MapView, offset: MapOffset) {
   if (offset.x === 0 && offset.y === 0) return { latitude: view.latitude, longitude: view.longitude };
   const center = toTile(view.longitude, view.latitude, view.zoom);
@@ -34,7 +33,6 @@ export function radiusInPixels(radius: number | undefined, latitude: number, zoo
   return Number(radius) / (156543.03392 * Math.cos(clampLatitude(latitude) * Math.PI / 180) / 2 ** zoom);
 }
 
-/** One authoritative view drives tiles, marker, range, hit testing and interruption. */
 export function createMapMotion(initial: MapView, publish: (state: MapMotionState) => void, clock: {
   now: () => number;
   request: (callback: FrameRequestCallback) => number;

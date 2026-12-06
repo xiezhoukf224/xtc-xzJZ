@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { api, post } from '../lib/api';
 import { useResource } from '../lib/hooks';
 import { Badge, Button, Card, ErrorState, Field, Input, LoadingState, Modal, PageHeader, Select, toast } from '../components/ui';
+import PanelAccountCard from '../components/PanelAccountCard';
 import { formatTime } from './HomePageParts';
 import { getPendingWechatAuthorization, requestWechatAuthorization, type WechatAuthorizationStatus } from '../lib/wechatBridge';
 import './account-md3.css';
@@ -211,7 +212,8 @@ export default function AccountPage() {
   ];
 
   return <div className="stack account-page">
-    <PageHeader title="家长账号" description="管理家长端登录，同步手表与家庭会话。" actions={<Button variant="secondary" onClick={resource.reload} disabled={resource.loading || !!busy} aria-busy={resource.loading}><RefreshCw size={19} className={resource.loading ? 'spin' : ''} aria-hidden="true" />刷新</Button>} />
+    <PageHeader title="家长账号" description="管理家长端登录，同步手表与家庭会话。" actions={<><Button variant="secondary" onClick={resource.reload} disabled={resource.loading || !!busy} aria-busy={resource.loading}><RefreshCw size={19} className={resource.loading ? 'spin' : ''} aria-hidden="true" />刷新</Button><Button variant="danger" onClick={() => window.dispatchEvent(new CustomEvent('jz:logout'))}><LogOut size={19} aria-hidden="true" />退出前台登录</Button></>} />
+    <PanelAccountCard />
     {(tokenInvalid || resource.data?.sessionExpired) && <div className="inline-notice" role="alert"><ShieldCheck size={19} aria-hidden="true" /><span>家长账号登录已失效，请重新登录。填写下方账号和密码即可恢复。</span></div>}
     {resource.loading && !resource.data && <LoadingState />}
     {resource.error && !resource.data && <ErrorState error={resource.error} onRetry={resource.reload} />}
@@ -287,7 +289,6 @@ export default function AccountPage() {
   </div>;
 }
 
-// captchaId 必须和官方 App 一致（从抓包里 cstaticdun.126.net 的 URL 参数拿）。
 let yidunLoader: Promise<any> | null = null;
 
 function installHttpsRewrite() {

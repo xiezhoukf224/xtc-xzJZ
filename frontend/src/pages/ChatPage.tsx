@@ -171,7 +171,6 @@ export default function ChatPage() {
       const viewportTop = (viewport?.offsetTop || 0) / scale;
       const viewportBottom = viewportTop + (viewport?.height || window.innerHeight) / scale;
       if (conversationKey) {
-        // supplies its height; global chrome and document scrolling take no space.
         const height = Math.floor(viewportBottom - viewportTop);
         shell?.style.setProperty('--chat-viewport-height', `${height}px`);
         shell?.style.setProperty('--chat-viewport-top', `${viewportTop}px`);

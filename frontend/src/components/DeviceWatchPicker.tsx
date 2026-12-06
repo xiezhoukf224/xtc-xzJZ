@@ -4,7 +4,6 @@ import HomeWatchPicker from '../pages/HomeWatchPicker';
 import HomeWatchInfoDialog from '../pages/HomeWatchInfoDialog';
 import './device-watch-picker.css';
 
-/** Two small watch cards beside the page title; a single card keeps its width. */
 export default function DeviceWatchPicker() {
   const { watches, watchId, setWatchId, navigate, account, tokenInvalid } = useApp();
   const [infoId, setInfoId] = useState<string | null>(null);

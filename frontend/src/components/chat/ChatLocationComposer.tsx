@@ -3,7 +3,6 @@ import { Send } from 'lucide-react';
 import { Button } from '../ui';
 import GuardPlacePicker, { type GuardPlace } from '../location/GuardPlacePicker';
 
-/** Picking is local; only the explicit send button submits a chat message. */
 export default function ChatLocationComposer({ busy, onSend, onClose }: {
   busy: boolean; onSend: (kind: string, extra: any) => Promise<boolean>; onClose: () => void;
 }) {

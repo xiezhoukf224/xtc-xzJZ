@@ -24,7 +24,7 @@ export default function PluginPage() {
         root.classList.toggle('dark', resolved === 'dark');
         root.style.colorScheme = resolved;
       }
-    } catch { /* A plugin may navigate to another origin. */ }
+    } catch {}
   }
 
   useEffect(() => {

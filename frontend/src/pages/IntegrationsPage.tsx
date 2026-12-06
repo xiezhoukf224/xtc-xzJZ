@@ -9,6 +9,7 @@ import ExternalApiPanel from '../components/integrations/ExternalApiPanel';
 import BiliPanel from '../components/integrations/BiliPanel';
 import TokenPanel from '../components/integrations/TokenPanel';
 import { AppearancePanel, LinksPanel } from '../components/integrations/PreferencesPanels';
+import PanelAccountCard from '../components/PanelAccountCard';
 import { ConfirmAction, CopyValue, StatusRow, timeLabel } from '../components/integrations/shared';
 import '../components/integrations/integrations.css';
 
@@ -31,7 +32,7 @@ export default function IntegrationsPage() {
   }, [params]);
   if (params?.panel === 'plugins') return null;
   return <div className="stack integrations-page">
-    <PageHeader title="我的" description="账号、设备偏好、访问令牌与连接服务。" />
+    <PageHeader title="我的" description="头像、昵称、账号安全、设备偏好与连接服务。" />
     <nav className="integration-tabs" aria-label="账号与集成分类"><Tabs value={section} onChange={setSection} items={SECTIONS.map(({ value, label, icon: Icon }) => ({ value, label: <><Icon size={19} aria-hidden="true" /><span>{label}</span></> }))} /></nav>
     {['onebot', 'api', 'bili'].includes(section) && watch && <p className="integration-scope"><Shield size={17} aria-hidden="true" /><span>配置随所选手表分别保存</span></p>}
     {section === 'overview' && <MyOverview onSection={setSection} />}
@@ -81,6 +82,7 @@ function MyOverview({ onSection }: { onSection: (section: string) => void }) {
   ];
   return <div className="stack integration-overview">
   {!!watchError && <ErrorState error={watchError} onRetry={refreshAll} />}
+  <PanelAccountCard />
   <Card title="家长账号" className="integration-account-summary" action={<Badge tone={loggedIn ? 'success' : tokenInvalid ? 'warning' : 'neutral'}>{loggedIn ? '已登录' : tokenInvalid ? '登录已过期' : '未登录'}</Badge>}>
     <div className="integration-account-identity"><span className="integration-account-avatar" aria-hidden="true"><UserRound size={30} strokeWidth={1.6} /></span><div><h3>{loggedIn ? account?.userName || '我的家长账号' : tokenInvalid ? '重新连接家长账号' : '连接你的家长账号'}</h3><p>{loggedIn ? '管理已绑定手表和账号设置' : tokenInvalid ? '重新登录后恢复手表功能。' : '登录后同步手表，查看位置和收发消息。'}</p></div></div>
     {loggedIn && <CopyValue label="mobileId" value={account?.mobileId} />}

@@ -29,7 +29,7 @@ export function Field({ label, hint, children, className = '' }: { label: React.
 }
 export function PageHeader({ title, description, actions, titleAccessory }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; titleAccessory?: React.ReactNode }) {
   const app = useOptionalApp();
-  const devicePicker = app && !['home', 'account', 'announcements', 'logs', 'plugins', 'plugin', 'bind'].includes(app.page);
+  const devicePicker = app && !['home', 'account', 'announcements', 'logs', 'plugins', 'plugin', 'store', 'bind'].includes(app.page);
   return <div className={`page-header${devicePicker ? ' page-header-with-watch' : ''}`}><div className="page-heading-content"><div className="page-heading-row"><div className="page-title-group"><h1>{title}</h1>{titleAccessory}</div>{devicePicker && <DeviceWatchPicker />}</div>{devicePicker ? <div className="page-header-detail-row">{description && <p>{description}</p>}{actions && <div className="action-row page-header-actions">{actions}</div>}</div> : description && <p>{description}</p>}</div>{!devicePicker && actions && <div className="action-row page-header-actions">{actions}</div>}</div>;
 }
 export function EmptyState({ title, description, action, icon }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; icon?: React.ReactNode }) {

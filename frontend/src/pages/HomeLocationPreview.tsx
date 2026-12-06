@@ -12,7 +12,6 @@ export type HomeLocationPreviewProps = {
   onOpen: () => void;
 };
 
-// Switching devices discards the previous device's location before the next request starts.
 export default function HomeLocationPreview(props: HomeLocationPreviewProps) {
   return <WatchLocationPreview key={props.watchId} {...props} />;
 }

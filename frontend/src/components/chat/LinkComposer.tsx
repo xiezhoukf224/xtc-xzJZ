@@ -58,7 +58,7 @@ export default function LinkComposer({ onSend, onClose, busy }: Props) {
     const map = new Map<string, Preset[]>();
     presets.forEach(item => {
       let host = '其他';
-      try { host = new URL(item.url).hostname; } catch { /* Keep malformed legacy entries readable. */ }
+      try { host = new URL(item.url).hostname; } catch {}
       map.set(host, [...(map.get(host) || []), item]);
     });
     return [...map.entries()];
@@ -70,7 +70,7 @@ export default function LinkComposer({ onSend, onClose, busy }: Props) {
     if (!url) return;
     setForm(value => ({ ...value, url }));
     const item = presets.find(entry => entry.url === url);
-    if (item) try { localStorage.setItem('jz_link_recent', JSON.stringify([item, ...recentPresets().filter(entry => entry.url !== url)].slice(0, 8))); } catch { /* Storage may be disabled. */ }
+    if (item) try { localStorage.setItem('jz_link_recent', JSON.stringify([item, ...recentPresets().filter(entry => entry.url !== url)].slice(0, 8))); } catch {}
   }
 
   async function chooseImage(file: File | undefined, isIcon: boolean) {
@@ -89,7 +89,7 @@ export default function LinkComposer({ onSend, onClose, busy }: Props) {
     const url = form.url.trim();
     try { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(); }
     catch { toast('请输入以 http:// 或 https:// 开头的有效链接', 'error'); return; }
-    try { localStorage.setItem('jz_link_form', JSON.stringify({ ...form, url })); } catch { /* No persistence required to send. */ }
+    try { localStorage.setItem('jz_link_form', JSON.stringify({ ...form, url })); } catch {}
     if (await onSend('link', { url, desc: form.title.trim(), appName: form.appName.trim(), cover, icon, businessType: 0 })) onClose();
   }
 

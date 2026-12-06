@@ -55,7 +55,7 @@ function savePendingAuthorization(pending: PendingAuthorization | null) {
   try {
     if (pending) sessionStorage.setItem(PENDING_AUTHORIZATION_KEY, JSON.stringify(pending));
     else sessionStorage.removeItem(PENDING_AUTHORIZATION_KEY);
-  } catch {  }
+  } catch {}
 }
 
 async function bridgeRequest(path: string, options: RequestInit = {}, validateBody = true) {
@@ -201,7 +201,6 @@ export async function requestWechatAuthorization({
       }
     }
     if (!snapshot && state && !created) {
-      // before falling back to a new browser-owned request.
       const handoffDeadline = Date.now() + 8_000;
       while (!snapshot && Date.now() < handoffDeadline) {
         await delay(300, controller.signal);
@@ -244,7 +243,6 @@ export async function requestWechatAuthorization({
         if (!snapshot.session) throw new WechatBridgeError('missing_session', '小天才登录成功，但没有返回账号会话。');
         return { session: String(snapshot.session), state };
       }
-      // visible again. Read once immediately after focus, before waiting.
       if (document.visibilityState === 'visible') {
         try {
           snapshot = await bridgeRequest(`/v1/authorizations/${state}`, { signal: controller.signal });

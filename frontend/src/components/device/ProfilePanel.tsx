@@ -17,7 +17,6 @@ function profileValues(account: any = {}): ProfileValues {
   if (account.birthday) {
     const date = new Date(Number(account.birthday));
     if (!Number.isNaN(date.getTime())) {
-      // The API stores birthdays at local midnight; keep the same calendar date when editing.
       birthday = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
   }
@@ -55,7 +54,6 @@ export default function ProfilePanel({ watchId }: { watchId: string; caps?: any 
       await post(base, values);
       setDirty(false);
       toast('宝贝资料已保存', 'success');
-      // Refresh the device selector too, so a changed nickname is immediately visible.
       Promise.resolve(refreshWatches()).catch(() => {});
       reload();
     } catch (failure: any) {
