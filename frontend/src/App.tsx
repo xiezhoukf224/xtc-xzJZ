@@ -126,17 +126,21 @@ function NotificationBell() {
     <Button variant="ghost" size="icon" aria-label={unread ? `通知中心，${unread} 条未读` : '通知中心'} title="通知中心" onClick={openCenter}>
       <span className="notification-bell"><Bell size={19} />{unread > 0 && <i>{unread > 99 ? '99+' : unread}</i>}</span>
     </Button>
-    {open && createPortal(<> 
-      <button type="button" className="notification-scrim" aria-label="关闭通知中心" onClick={() => setOpen(false)} />
-      <section className="notification-panel" aria-label="通知中心">
+    {open && createPortal(
+      <dialog
+        className="notification-panel"
+        aria-label="通知中心"
+        ref={(node) => { if (node && !node.open) node.showModal(); }}
+        onCancel={(event) => { event.preventDefault(); setOpen(false); }}
+        onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+      >
         <header><div><strong>通知中心</strong><span>{unread ? unread + ' 条未读' : '全部已读'}</span></div><div className="action-row"><Button variant="ghost" size="icon" title="通知设置" aria-label="通知设置" onClick={openSettings}><Settings2 size={17} /></Button><Button variant="ghost" size="icon" title="全部标为已读" aria-label="全部标为已读" onClick={markAll}><CheckCheck size={17} /></Button></div></header>
         {settingsOpen ? <div className="notification-settings">
           <Field label="Webhook 地址"><Input value={webhookUrl} placeholder="https://example.com/jz-hook" onChange={(event) => setWebhookUrl(event.target.value)} /></Field>
           <Field label="OneBot 会话"><select className="input" value={onebotKey} onChange={(event) => setOnebotKey(event.target.value)}><option value="">不推送</option>{targets.map((target) => <option key={target.key} value={target.key}>{target.type === 'group' ? '群聊' : '单聊'} · {target.name || target.key}</option>)}</select></Field>
           <div className="action-row"><Button variant="secondary" onClick={() => setSettingsOpen(false)}>返回</Button><Button loading={saving} onClick={saveSettings}>保存设置</Button></div>
         </div> : items.length ? <div className="notification-list">{items.map((item) => <button type="button" key={item.id} className={`notification-item ${item.readAt ? '' : 'unread'}`} onClick={() => openItem(item)}><span className="notification-dot" /><span><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></span></button>)}</div> : <p className="notification-empty">暂时没有通知。审核结果、插件报错和商店状态会出现在这里。</p>}
-      </section>
-    </>, document.body)}
+      </dialog>, document.body)}
   </div>;
 }
 
