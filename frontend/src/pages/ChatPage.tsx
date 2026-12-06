@@ -111,8 +111,6 @@ export default function ChatPage() {
   const messagesReload = useRef<() => Promise<void>>(async () => {});
   const targetsResource = useResource((signal?: AbortSignal) => appLoading || !account?.loggedIn || tokenInvalid ? Promise.resolve({ targets: [], im: null, unavailable: true }) : api('/api/chats', { signal }), [account?.loggedIn, account?.userName, appLoading, tokenInvalid], 30000);
   const targets: ChatTarget[] = targetsResource.data?.targets || [];
-  // Older servers omit device IDs from chat targets. Match the actual IM account
-  // from the existing profile API, never a nickname that two children may share.
   const watchIdentityKey = watches.map(watch => String(watch.watchId)).join('|');
   const identities = useResource(async (signal: AbortSignal) => {
     if (!account?.loggedIn || tokenInvalid) return {};
@@ -169,12 +167,10 @@ export default function ChatPage() {
         lastHeight = Number.NaN;
         return;
       }
-      // All bounds use CSS pixels in the visible viewport, including keyboard resizing.
       const scale = uiScale();
       const viewportTop = (viewport?.offsetTop || 0) / scale;
       const viewportBottom = viewportTop + (viewport?.height || window.innerHeight) / scale;
       if (conversationKey) {
-        // A phone conversation is a full page. The keyboard's visual viewport
         // supplies its height; global chrome and document scrolling take no space.
         const height = Math.floor(viewportBottom - viewportTop);
         shell?.style.setProperty('--chat-viewport-height', `${height}px`);
@@ -213,7 +209,6 @@ export default function ChatPage() {
         });
       }
       if (alignConversation && Math.abs(workspaceBounds.top - anchorTop) >= 1) {
-        // Reserve the full height first, so the document has enough scroll range.
         window.scrollTo({ top: Math.max(0, pageScroll + (workspaceBounds.top - anchorTop) * scale), behavior: 'auto' });
         scheduleMeasure();
       }
@@ -252,7 +247,6 @@ export default function ChatPage() {
     narrowScreen?.addEventListener('change', scheduleMeasure);
     measure();
     scheduleAlignment();
-    // Route entrance uses a short transform; its final position only needs measuring.
     const settleTimer = window.setTimeout(scheduleMeasure, 220);
     return () => {
       window.cancelAnimationFrame(frame);

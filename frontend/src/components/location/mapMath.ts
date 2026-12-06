@@ -35,7 +35,6 @@ export function markerOffset(
   const center = toTile(centerLongitude, centerLatitude, zoom);
   const count = 2 ** zoom;
   let x = marker.x - center.x;
-  // Pick the closest copy of a position when the viewport crosses the date line.
   if (x > count / 2) x -= count;
   if (x < -count / 2) x += count;
   return { x: x * TILE_SIZE, y: (marker.y - center.y) * TILE_SIZE };

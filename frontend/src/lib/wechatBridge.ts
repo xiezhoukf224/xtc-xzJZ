@@ -55,7 +55,7 @@ function savePendingAuthorization(pending: PendingAuthorization | null) {
   try {
     if (pending) sessionStorage.setItem(PENDING_AUTHORIZATION_KEY, JSON.stringify(pending));
     else sessionStorage.removeItem(PENDING_AUTHORIZATION_KEY);
-  } catch { /* Storage is an optimization; the in-memory request still works. */ }
+  } catch {  }
 }
 
 async function bridgeRequest(path: string, options: RequestInit = {}, validateBody = true) {
@@ -143,8 +143,6 @@ export async function requestWechatAuthorization({
   const pending = readPendingAuthorization();
   const deadlineMs = Math.max(5_000, Number(timeoutMs) || 125_000);
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // Android freezes background browser timers while the native host is in
-  // front. Start the deadline after we resume instead of expiring unseen.
   const pauseDeadline = () => {
     if (timer) clearTimeout(timer);
     timer = null;
@@ -172,8 +170,6 @@ export async function requestWechatAuthorization({
     });
     onStatus?.('waiting_for_host');
     onOpenBridge?.(state);
-    // The web page owns the result. Background timer throttling is fine here
-    // because the loop resumes as soon as the page receives focus again.
     onStatus?.('waiting_for_host');
   }
   try {
@@ -181,8 +177,6 @@ export async function requestWechatAuthorization({
     window.addEventListener('focus', visibilityChanged);
     window.addEventListener('pageshow', visibilityChanged);
     startDeadline();
-    // The HTTP bridge exists inside the XTC process. On a cold launch that
-    // process needs several seconds for Xposed injection and server startup.
     await retryBridgeRequest(
       () => getWechatBridgeStatus(controller.signal),
       controller.signal,
@@ -207,8 +201,6 @@ export async function requestWechatAuthorization({
       }
     }
     if (!snapshot && state && !created) {
-      // The deep link has reached XTC and may have already started WeChat.
-      // Give its loopback server a moment to register the transferred state
       // before falling back to a new browser-owned request.
       const handoffDeadline = Date.now() + 8_000;
       while (!snapshot && Date.now() < handoffDeadline) {
@@ -252,7 +244,6 @@ export async function requestWechatAuthorization({
         if (!snapshot.session) throw new WechatBridgeError('missing_session', '小天才登录成功，但没有返回账号会话。');
         return { session: String(snapshot.session), state };
       }
-      // Some Android browsers suspend background timers until the page is
       // visible again. Read once immediately after focus, before waiting.
       if (document.visibilityState === 'visible') {
         try {

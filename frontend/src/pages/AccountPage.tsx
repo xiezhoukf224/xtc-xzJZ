@@ -145,7 +145,6 @@ export default function AccountPage() {
     if (!/^1\d{10}$/.test(name)) { setSmsError('请输入 11 位手机号。'); return; }
     setSmsBusy('send'); setSmsError('');
     try {
-      // 小天才发码前要过网易易盾滑块：配置了 captcha.id 就先弹滑块拿 validate
       let captchaValidate = '';
       if (captchaCfg.enabled && captchaCfg.id) {
         captchaValidate = await requestCaptchaValidate(captchaCfg.id);
@@ -288,14 +287,9 @@ export default function AccountPage() {
   </div>;
 }
 
-// ===== 网易易盾滑块 =====
-// 小天才在「发短信验证码」前强制人机验证。这里用易盾官方网页版 SDK，
 // captchaId 必须和官方 App 一致（从抓包里 cstaticdun.126.net 的 URL 参数拿）。
 let yidunLoader: Promise<any> | null = null;
 
-// 易盾 SDK 内部会用 http://c.dun.163.com 拉配置；我们的站点是 https，
-// 浏览器会按混合内容直接拦掉，表现就是「永远转圈、没有任何报错」。
-// 这里在加载 SDK 前把 script.src 的 http 改写成 https（该域名支持 https）。
 function installHttpsRewrite() {
   const w = window as any;
   if (w.__jzHttpsRewrite) return;

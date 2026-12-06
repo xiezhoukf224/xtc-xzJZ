@@ -111,8 +111,6 @@ function TrendChart({ points, series, label, accessibleLabel }: { points: TrendP
       if (figureRef.current) figureRef.current.dataset.animating = 'false';
     };
     settleAnimation.current = settle;
-    // Interpolate only this small SVG. Readings/history stay exact and no layout
-    // is measured or React state updated on animation frames.
     const shouldAnimate = previous?.latestAt != null && target.latestAt !== previous.latestAt
       && points.some(point => point.at === previous.latestAt)
       && !document.hidden && visible.current && !motionPreference.current?.matches
@@ -121,8 +119,6 @@ function TrendChart({ points, series, label, accessibleLabel }: { points: TrendP
       const previousByTime = new Map(previous.segments.flat().map(point => [point.at, point]));
       const start = target.segments.map(segment => segment.map((point, index) => {
         const existing = previousByTime.get(point.at);
-        // A new endpoint grows only within its own continuous series segment.
-        // A missing reading, interruption or reset can never bridge two lines.
         const preceding = index > 0 ? previousByTime.get(segment[index - 1].at) : null;
         return { ...point, x: existing?.x ?? preceding?.x ?? point.x, y: existing?.y ?? preceding?.y ?? point.y };
       }));

@@ -1,4 +1,3 @@
-/* Extension surfaces use the same Material roles and original font as the dashboard. */
 .extensions-page { min-width: 0; }
 .extension-summary, .extension-tags, .extension-plugin-actions { display: flex; align-items: center; flex-wrap: wrap; }
 .extension-system-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr); gap: 32px; }
@@ -61,7 +60,6 @@
 .extension-host-version { min-width: 0; overflow-wrap: anywhere; }
 .extension-frame { display: block; width: 100%; min-height: 360px; border: 0; background: var(--md-container-low); }
 
-/* Logs remain readable code, with the same controls and state vocabulary as settings. */
 .extension-logs-card { min-width: 0; }
 .extension-log-toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) 150px 150px; align-items: end; gap: 18px; }
 .extension-compact-field, .extension-log-search { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--md-on-surface-variant); font-size: 15px; }
@@ -88,7 +86,6 @@
 .log-api .extension-log-tag { color: var(--md-on-secondary-container); }
 .log-http .extension-log-tag { color: var(--md-primary); }
 
-/* Existing binding hooks are refined by the binding page's dedicated stylesheet. */
 .extension-bind-steps { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px 0 22px; }
 .extension-bind-steps span { display: flex; align-items: center; gap: 9px; font-size: 15px; color: var(--md-on-surface-variant); white-space: nowrap; }
 .extension-bind-steps b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--md-container); font-size: 14px; font-weight: 400; }

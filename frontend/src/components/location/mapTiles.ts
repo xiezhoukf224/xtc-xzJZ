@@ -6,15 +6,12 @@ export type MapTile = { key: string; imageKey: string; url: string; x: number; y
 
 export function mapTileUrl(layer: MapLayer, x: number, y: number, zoom: number, retry = 0) {
   const server = (x + y) % 4 + 1;
-  // Both endpoints use the existing AMap GCJ-02 tile grid. style=6 was checked
-  // against real imagery; style=8 on webst is NOT a transparent label layer.
   const base = layer === 'satellite'
     ? `https://webst0${server}.is.autonavi.com/appmaptile?style=6`
     : `https://webrd0${server}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8`;
   return `${base}&x=${x}&y=${y}&z=${zoom}${retry ? `&retry=${retry}` : ''}`;
 }
 
-/** Raster level stays integral; the full view and its scale may be fractional. */
 export function mapTiles(view: MapView, size: { width: number; height: number }, rasterZoom: number, layer: MapLayer, retry = 0): MapTile[] {
   const count = 2 ** rasterZoom;
   const scale = 2 ** (view.zoom - rasterZoom);
@@ -45,7 +42,6 @@ export function mapTiles(view: MapView, size: { width: number; height: number },
   return list;
 }
 
-/** Reproject the finite previous raster while replacement images are loading. */
 export function projectMapTiles(tiles: MapTile[], rasterZoom: number, view: MapView, size: { width: number; height: number }) {
   const count = 2 ** rasterZoom;
   const scale = 2 ** (view.zoom - rasterZoom);

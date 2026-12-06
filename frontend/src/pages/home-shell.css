@@ -1,4 +1,3 @@
-/* The shared Material navigation shell for every workspace page. */
 .app-shell .app-header {
   background: var(--md-surface);
   border: 0;

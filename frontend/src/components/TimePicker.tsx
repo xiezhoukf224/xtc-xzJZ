@@ -14,7 +14,6 @@ export function parseTimeValue(value: string): TimeParts | null {
   return match && +match[1] < 24 && +match[2] < 60 ? [+match[1], +match[2]] : null;
 }
 
-// Angles start at twelve o'clock; the inner hour ring contains 00 and 13–23.
 export function clockValueAtPoint(stage: ClockStage, x: number, y: number, size: number): number | null {
   if (!Number.isFinite(size) || size <= 0) return null;
   const dx = x - size / 2, dy = y - size / 2;
@@ -29,7 +28,6 @@ export function clockValueAtPoint(stage: ClockStage, x: number, y: number, size:
 export function validateTimeValue(value: string, constraints: { required?: boolean; min?: number | string; max?: number | string; step?: number | string } = {}) {
   if (!value) return constraints.required ? '请选择时间后再确定。' : '';
   if (!parseTimeValue(value)) return '小时应为 00–23，分钟应为 00–59。';
-  // Use the same time constraint algorithm as the form control, including ranges across midnight.
   const validation = document.createElement('input');
   validation.type = 'time';
   validation.value = value;
@@ -70,7 +68,6 @@ function TimeWheel({ label, count, value, onChange }: { label: string; count: nu
     const delta = event.key === 'PageDown' ? 5 : event.key === 'PageUp' ? -5 : event.key === 'ArrowDown' ? 1 : -1;
     choose(event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : Math.max(0, Math.min(count - 1, value + delta)));
   }} onScroll={() => {
-    // Position restoration must not turn an empty field into an implicitly chosen 00:00.
     if (!userScrolling.current) return;
     selecting.current = true;
     const current = Math.max(0, Math.min(count - 1, Math.round((ref.current?.scrollTop || 0) / wheelRowHeight)));
@@ -126,7 +123,6 @@ function ClockDial({ stage, value, selected, onChange, onAdvance }: { stage: Clo
         if (next != null) { drag.current.changed = true; onChange(next); }
       }} onPointerUp={event => release(event, true)} onPointerCancel={event => release(event, false)} onLostPointerCapture={() => { drag.current = null; }}
       onClick={event => {
-        // A synthesized accessibility click has no preceding pointer gesture.
         if (event.detail !== 0) return;
         const number = (event.target as HTMLElement).closest<HTMLElement>('[data-time-value]')?.dataset.timeValue;
         if (number == null) return;

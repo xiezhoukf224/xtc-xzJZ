@@ -1,6 +1,5 @@
 .location-map-raster { position: absolute; inset: 0; pointer-events: none; }
 .location-map-raster .location-map-tile { left: 0; top: 0; transform-origin: top left; }
-/* The shared map view already supplies every frame; CSS must not trail it. */
 .location-map-raster, .location-map-raster .location-map-tile,
 .location-map .location-map-marker, .location-map .location-map-center-target,
 .location-map-radius-overlay, .location-map-radius-overlay .location-accuracy-circle { transition: none; }

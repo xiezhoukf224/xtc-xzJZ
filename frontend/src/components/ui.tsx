@@ -60,7 +60,6 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       if (!ref.current) return;
       const dialogs = document.querySelectorAll<HTMLDivElement>('.modal-card[aria-modal="true"]');
       if (dialogs[dialogs.length - 1] !== ref.current) return;
-      // The browser owns Escape while a map inside this modal is fullscreen.
       if (document.fullscreenElement && ref.current.contains(document.fullscreenElement)) return;
       if (event.key === 'Escape' && closeableRef.current) { event.preventDefault(); event.stopImmediatePropagation(); onCloseRef.current(); }
       if (event.key === 'Tab') {

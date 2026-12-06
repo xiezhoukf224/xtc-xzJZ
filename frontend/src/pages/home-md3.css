@@ -1,4 +1,3 @@
-/* Homepage layouts use the shared roles from material-theme.css. */
 .page-home {
   min-height: var(--ui-viewport-height, 100dvh);
   background: var(--md-surface);

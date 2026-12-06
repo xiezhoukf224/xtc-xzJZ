@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JZ后台</title>
+<style>
+:root{--bg:#050507;--fg:#f7f7f9;--mut:#a2a2ac;--card:rgba(22,22,27,.72);--line:rgba(255,255,255,.11);--pri:#fff;--pri-fg:#0b0b0d;--danger:#ff7f8c;--warn:#ffbd63;--ok:#8ee6b0}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 700px at 20% -10%,rgba(255,255,255,.075),transparent 60%),var(--bg);color:var(--fg);font:15px/1.65 "PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:34px 20px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;backdrop-filter:blur(26px) saturate(160%);box-shadow:0 24px 60px rgba(0,0,0,.45);margin-bottom:18px}
+h1{font-size:22px;margin:0 0 6px;font-weight:650}h2{font-size:18px;margin:0}h3{font-size:15px;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 18px;font-size:13px}
+input,textarea,select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--fg);padding:11px 13px;font:inherit;outline:none}
+textarea{min-height:130px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+input:focus,textarea:focus,select:focus{border-color:rgba(255,255,255,.45)}
+button{background:var(--pri);color:var(--pri-fg);border:0;border-radius:10px;padding:9px 15px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--danger);border:1px solid rgba(255,127,140,.4)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--mut);font-size:12px}
+.hidden{display:none!important}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.nav button{background:transparent;color:var(--mut);border:1px solid var(--line)}
+.nav button.active{background:var(--pri);color:var(--pri-fg);border-color:var(--pri)}
+.item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.item h3{margin:0 0 4px;font-size:15px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--mut);margin-left:6px;display:inline-block}
+.tag.ok{color:var(--ok);border-color:rgba(142,230,176,.35)}
+.tag.warn{color:var(--warn);border-color:rgba(255,189,99,.4)}
+.tag.bad{color:var(--danger);border-color:rgba(255,127,140,.4)}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:13px}label.chk input{width:auto}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(28,30,38,.96);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+#toast.show{opacity:1}
+.login-step{max-width:420px}.login-step input{margin-bottom:9px}
+.store-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.store-toolbar input{max-width:260px}.store-toolbar select{max-width:150px}
+.store-item{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.store-item-main{min-width:0;display:flex;flex-direction:column;gap:3px}.store-item-main p{margin:0;color:var(--mut);font-size:12px}
+.store-item-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;z-index:10}
+.modal-card{width:min(900px,100%);max-height:90vh;overflow:auto;background:#111116;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+.modal-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
+.review-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:18px}
+.review-box{border:1px solid var(--line);border-radius:12px;padding:13px;background:rgba(255,255,255,.025)}
+.review-box p{margin:0 0 7px;color:var(--mut);font-size:12px;line-height:1.6;word-break:break-word}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}.shots img{width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.warnbox{border:1px solid rgba(255,189,99,.35);background:rgba(255,189,99,.07);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6;margin:10px 0}
+.review-form{display:flex;flex-direction:column;gap:10px}.review-form label{display:flex;flex-direction:column;gap:5px;color:var(--mut);font-size:12px}.review-form select,.review-form input{color:var(--fg)}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.detail-grid div{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04)}.detail-grid span{display:block;color:var(--mut);font-size:11px}.detail-grid strong{font-size:13px;word-break:break-word}
+.code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;word-break:break-all;color:var(--mut)}
+@media(max-width:760px){.review-grid{grid-template-columns:1fr}.store-item{flex-direction:column}.store-item-actions{justify-content:flex-start}.detail-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card login-step" id="loginCard">
+    <h1>JZ后台</h1>
+    <p class="sub">先登录管理员账号，再输入全局后台密码。</p>
+    <div id="accountStep">
+      <input id="loginEmail" type="email" placeholder="管理员邮箱" autocomplete="username">
+      <input id="loginPassword" type="password" placeholder="账号密码" autocomplete="current-password">
+      <div class="row"><button id="accountLoginBtn">登录管理员账号</button><span class="muted" id="loginMsg"></span></div>
+      <p class="muted" style="margin-top:12px">必须是在前台已被设为管理员的账号；普通用户不能进入后台。</p>
+    </div>
+    <div id="passwordStep" class="hidden">
+      <p class="muted" id="whoami" style="margin-bottom:10px"></p>
+      <input id="adminPwd" type="password" placeholder="全局后台密码" autocomplete="current-password">
+      <div class="row"><button id="adminLoginBtn">进入后台</button><button class="ghost" id="backAccountBtn">换账号</button><span class="muted" id="passwordMsg"></span></div>
+    </div>
+  </div>
+
+  <div class="hidden" id="mainCard">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><h1 style="margin:0">JZ后台</h1><p class="sub" style="margin:4px 0 0" id="whoamiMain"></p></div>
+        <div class="row"><button class="ghost" id="logoutBtn">退出后台</button></div>
+      </div>
+      <nav class="nav" aria-label="后台栏目">
+        <button data-sec="announcements" class="active">公告</button>
+        <button data-sec="store">商店审核 <span class="tag warn" id="pendingNav"></span></button>
+        <button data-sec="pluginErrors">插件错误 <span class="tag bad" id="pluginErrorNav"></span></button>
+        <button data-sec="categories" id="navCategories">分类</button>
+        <button data-sec="users">用户</button>
+        <button data-sec="settings" id="navSettings">设置</button>
+      </nav>
+    </div>
+
+    <section id="sec-announcements">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div><h2>发布公告</h2><p class="sub" style="margin:4px 0 0">正文支持 Markdown</p></div>
+        </div>
+        <div style="margin-top:14px">
+          <input id="title" placeholder="标题" style="margin-bottom:10px">
+          <textarea id="content" placeholder="正文（Markdown）"></textarea>
+          <div class="row" style="margin-top:10px">
+            <label class="chk"><input type="checkbox" id="pinned"> 置顶</label>
+            <button id="saveBtn">发布</button>
+            <button class="ghost hidden" id="cancelBtn">取消编辑</button>
+            <span class="muted" id="editId"></span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>已发布的公告</h2><span class="muted" id="count"></span></div>
+        <div id="list"></div>
+      </div>
+    </section>
+
+    <section id="sec-store" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>商店审核</h2><p class="sub" style="margin:4px 0 0">通过后自动发布到 GitHub Releases 并更新商店目录。拒绝必须填写原因。</p></div><button class="ghost" id="storeRefresh">刷新</button></div>
+        <div class="store-toolbar">
+          <select id="storeStatus"><option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已拒绝</option><option value="hidden">已下架</option><option value="all">全部</option></select>
+          <select id="storeKind"><option value="">全部类型</option><option value="plugin">插件</option><option value="theme">主题</option><option value="font">字体</option></select>
+          <input id="storeQuery" placeholder="搜索名称 / id / 作者邮箱">
+          <button class="ghost" id="storeSearchBtn">搜索</button>
+        </div>
+        <div id="storeList"></div>
+      </div>
+    </section>
+
+    <section id="sec-pluginErrors" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <div><h2>插件错误</h2><p class="sub" style="margin:4px 0 0">云端用户从商店安装的插件运行出错时自动回传。同一用户、同一插件的同一条错误 60 秒内只保留一条。</p></div>
+          <div class="row"><button class="ghost" id="pluginErrorsRefresh">刷新</button><button class="ghost" id="pluginErrorsClear">清空</button></div>
+        </div>
+        <div id="pluginErrorsList"></div>
+      </div>
+    </section>
+
+    <section id="sec-categories" class="hidden">
+      <div class="card">
+        <h2>分类管理</h2><p class="sub">只有超级管理员能增删改；管理员只能给投稿选择已有分类。</p>
+        <div class="review-grid">
+          <div class="review-box"><h3>插件分类</h3><textarea id="catPlugin"></textarea><button class="ghost" data-savecat="plugin" style="margin-top:8px">保存插件分类</button></div>
+          <div class="review-box"><h3>主题分类</h3><textarea id="catTheme"></textarea><button class="ghost" data-savecat="theme" style="margin-top:8px">保存主题分类</button></div>
+          <div class="review-box"><h3>字体分类</h3><textarea id="catFont"></textarea><button class="ghost" data-savecat="font" style="margin-top:8px">保存字体分类</button></div>
+        </div>
+        <p class="muted" style="margin-top:10px">每行一个分类；改完立即影响投稿下拉框。已上架条目保留原分类文本。</p>
+      </div>
+    </section>
+
+    <section id="sec-users" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>注册用户</h2><span class="muted" id="ucount"></span></div>
+        <p class="muted" style="margin:0 0 12px">普通管理员只能封禁/解封/删除普通用户，不能操作管理员和超管。只有超管能设置/撤销管理员。</p>
+        <div id="users"></div>
+      </div>
+    </section>
+
+    <section id="sec-settings" class="hidden">
+      <div class="card" id="storeSettingsCard">
+        <h2>商店发布设置</h2><p class="sub">只有超级管理员可见。GitHub Token 留空表示保持当前值。</p>
+        <label class="muted">下载加速线路（每行一个，自动加在 GitHub 资源地址前）</label>
+        <textarea id="proxies" style="margin:7px 0 12px"></textarea>
+        <div class="review-grid">
+          <div><label class="muted">GitHub 账号 / 组织</label><input id="ghOwner" placeholder="xiezhoukf224"></div>
+          <div><label class="muted">仓库名</label><input id="ghRepo" placeholder="jz-store"></div>
+        </div>
+        <div style="margin-top:10px"><label class="muted">分支</label><input id="ghBranch" placeholder="main"></div>
+        <div style="margin-top:10px"><label class="muted">GitHub Token（只写不读）</label><input id="ghToken" type="password" placeholder="留空保持当前 Token"></div>
+        <div class="row" style="margin-top:12px"><button id="saveStoreSettings">保存商店设置</button><span class="muted" id="storeSettingsMsg"></span></div>
+      </div>
+      <div class="card" id="adminSettingsCard">
+        <h2>后台设置</h2><p class="sub">只有超级管理员能修改后台密码和入口路径。</p>
+        <div style="margin-bottom:18px">
+          <input id="curPwd" type="password" placeholder="当前后台密码" style="margin-bottom:8px">
+          <input id="newPwd" type="password" placeholder="新密码（至少 6 位）" style="margin-bottom:8px">
+          <button id="savePwd">修改密码</button>
+        </div>
+        <div>
+          <input id="adminPath" placeholder="/admin" style="margin-bottom:8px">
+          <button id="savePath">修改入口路径</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="modal" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true"><div id="modalContent"></div></div></div>
+
+<script>
+var state = { me: null, info: null, section: 'announcements', summary: null, store: [], categories: null, pluginErrors: [] };
+function $(id){ return document.getElementById(id); }
+function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show')},2400); }
+function closeModal(){ $('modal').classList.add('hidden'); $('modalContent').innerHTML=''; }
+function statusTag(s){
+  var m={pending:['待审核','warn'],approved:['已通过','ok'],rejected:['已拒绝','bad'],hidden:['已下架',''],superseded:['已被替换','']};
+  var x=m[s]||[s||'未知','']; return '<span class="tag '+x[1]+'">'+esc(x[0])+'</span>';
+}
+function kindLabel(k){ return k==='theme'?'主题':k==='font'?'字体':'插件'; }
+function fmtSize(n){ n=Number(n||0); if(n<1024) return n+' B'; if(n<1024*1024) return (n/1024).toFixed(1)+' KB'; return (n/1024/1024).toFixed(1)+' MB'; }
+async function raw(path, opts){
+  opts=opts||{};
+  var r=await fetch(path, Object.assign({credentials:'same-origin'},opts));
+  var j=null; try{ j=await r.json(); }catch(e){ j=null; }
+  return {r:r,j:j};
+}
+async function api(path, opts){
+  opts=opts||{}; opts.credentials='same-origin';
+  opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});
+  if(opts.body && typeof opts.body==='object' && !(opts.body instanceof Blob)) opts.body=JSON.stringify(opts.body);
+  var r=await fetch(path,opts);
+  if(r.status===401){ showAccountStep(); throw new Error('请先登录管理员账号'); }
+  var j=null; try{ j=await r.json(); }catch(e){ throw new Error('服务器返回了无效响应'); }
+  if(!j.ok) throw new Error(j.error||'请求失败');
+  return j.data;
+}
+function showAccountStep(){ $('loginCard').classList.remove('hidden'); $('mainCard').classList.add('hidden'); $('accountStep').classList.remove('hidden'); $('passwordStep').classList.add('hidden'); }
+function showPasswordStep(){
+  $('loginCard').classList.remove('hidden'); $('mainCard').classList.add('hidden');
+  $('accountStep').classList.add('hidden'); $('passwordStep').classList.remove('hidden');
+  $('whoami').textContent = state.me ? ('当前账号：' + state.me.email + ' · ' + (state.me.nickname||'') + (state.me.role==='super'?'（超管）':'（管理员）')) : '';
+}
+function showMain(){
+  $('loginCard').classList.add('hidden'); $('mainCard').classList.remove('hidden');
+  $('whoamiMain').textContent = state.me ? (state.me.email + ' · ' + (state.me.nickname||'') + (state.me.role==='super'?' · 超管':' · 管理员')) : '';
+  $('navCategories').classList.toggle('hidden', !(state.info && state.info.canManageSettings));
+  $('navSettings').classList.toggle('hidden', !(state.info && state.info.canManageSettings));
+}
+async function boot(){
+  var me=await raw('/api/user/me');
+  if(me.r.ok && me.j && me.j.data && me.j.data.user && me.j.data.user.role!=='user'){
+    state.me=me.j.data.user;
+    var w=await raw('/api/admin/welcome');
+    if(w.r.ok && w.j && w.j.data){
+      state.info=w.j.data;
+      showPasswordStep();
+      return;
+    }
+    showAccountStep();
+    return;
+  }
+  state.me=null; state.info=null; showAccountStep();
+}
+async function accountLogin(){
+  var email=$('loginEmail').value.trim(), password=$('loginPassword').value;
+  $('loginMsg').textContent='';
+  if(!email||!password){ $('loginMsg').textContent='请填写邮箱和密码'; return; }
+  var d=await raw('/api/user/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:password})});
+  if(!d.r.ok || !d.j || !d.j.ok){ $('loginMsg').textContent=(d.j&&d.j.error)||'登录失败'; return; }
+  var me=await raw('/api/user/me');
+  var user=me.j&&me.j.data&&me.j.data.user;
+  if(!user || user.role==='user'){ $('loginMsg').textContent='这个账号不是管理员'; return; }
+  state.me=user;
+  var w=await raw('/api/admin/welcome');
+  if(!w.r.ok || !w.j || !w.j.ok){ $('loginMsg').textContent=(w.j&&w.j.error)||'管理员校验失败'; return; }
+  state.info=w.j.data; showPasswordStep(); $('adminPwd').focus();
+}
+async function adminLogin(){
+  var password=$('adminPwd').value;
+  $('passwordMsg').textContent='';
+  if(!password){ $('passwordMsg').textContent='请输入后台密码'; return; }
+  try{
+    await api('/api/admin/login',{method:'POST',body:{password:password}});
+    $('adminPwd').value='';
+    showMain(); await loadAll();
+  }catch(e){ $('passwordMsg').textContent=e.message; }
+}
+async function loadAll(){
+  await Promise.all([loadAnnouncements(), loadSummary(), loadUsers()]);
+  if(state.section==='store') await loadStore();
+  if(state.section==='categories') await loadCategories();
+  if(state.section==='settings') await loadSettings();
+}
+function switchSection(sec){
+  state.section=sec;
+  ['announcements','store','pluginErrors','categories','users','settings'].forEach(function(k){ $('sec-'+k).classList.toggle('hidden', k!==sec); });
+  document.querySelectorAll('.nav [data-sec]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sec')===sec); });
+  if(sec==='store') loadStore();
+  if(sec==='pluginErrors') loadPluginErrors();
+  if(sec==='categories') loadCategories();
+  if(sec==='settings') loadSettings();
+}
+
+var editing=null;
+async function loadAnnouncements(){
+  try{
+    var d=await api('/api/admin/announcements'); renderAnnouncements(d.notices||[]);
+  }catch(e){ toast(e.message); }
+}
+function renderAnnouncements(list){
+  $('count').textContent=list.length+' 条';
+  $('list').innerHTML=list.length?'':'<p class="muted">还没有公告。</p>';
+  list.forEach(function(n){
+    var el=document.createElement('div'); el.className='item';
+    el.innerHTML='<div><h3>'+esc(n.title)+(n.pinned?'<span class="tag">置顶</span>':'')+'</h3><div class="muted">'+new Date(n.createdAt).toLocaleString()+'</div></div><div class="row"><button class="ghost" data-edit="'+n.id+'">编辑</button><button class="danger" data-del="'+n.id+'">删除</button></div>';
+    $('list').appendChild(el);
+  });
+  $('list').querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){ startEdit(b.getAttribute('data-edit'),list); }; });
+  $('list').querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ delAnnouncement(b.getAttribute('data-del')); }; });
+}
+function startEdit(id,list){
+  var n=list.filter(function(x){ return x.id===id; })[0]; if(!n)return;
+  editing=id; $('title').value=n.title; $('content').value=n.content||''; $('pinned').checked=!!n.pinned;
+  $('editId').textContent='正在编辑：'+n.title; $('cancelBtn').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'});
+}
+function resetAnnouncement(){ editing=null; $('title').value=''; $('content').value=''; $('pinned').checked=false; $('editId').textContent=''; $('cancelBtn').classList.add('hidden'); }
+async function saveAnnouncement(){
+  var body={title:$('title').value.trim(),content:$('content').value,pinned:$('pinned').checked};
+  if(!body.title){ toast('标题不能为空'); return; }
+  try{
+    if(editing) await api('/api/admin/announcements/'+editing,{method:'PUT',body:body});
+    else await api('/api/admin/announcements',{method:'POST',body:body});
+    toast(editing?'已保存':'已发布'); resetAnnouncement(); loadAnnouncements();
+  }catch(e){ toast(e.message); }
+}
+async function delAnnouncement(id){ if(!confirm('确定删除这条公告？'))return; try{ await api('/api/admin/announcements/'+id,{method:'DELETE'}); toast('已删除'); loadAnnouncements(); }catch(e){ toast(e.message); } }
+
+async function loadSummary(){
+  try{ state.summary=await api('/api/admin/store/summary'); var p=state.summary.counts.pending||0; $('pendingNav').textContent=p?String(p):''; }catch(e){ /* 管理员无权限时忽略 */ }
+}
+async function loadPluginErrors(){
+  try{
+    var d=await api('/api/admin/plugin-errors');
+    state.pluginErrors=d.errors||[];
+    $('pluginErrorNav').textContent=d.total?String(d.total):'';
+    renderPluginErrors();
+  }catch(e){ $('pluginErrorsList').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+function renderPluginErrors(){
+  var list=state.pluginErrors||[];
+  $('pluginErrorsList').innerHTML=list.length?'':'<p class="muted">还没有收到插件错误。</p>';
+  list.forEach(function(item){
+    var el=document.createElement('div'); el.className='store-item';
+    var who=item.userEmail||item.userId||'本机';
+    var stack=item.stack?'<details style="margin-top:6px"><summary class="muted">堆栈</summary><pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0">'+esc(item.stack)+'</pre></details>':'';
+    el.innerHTML='<div class="store-item-main"><h3>'+esc(item.pluginName||item.pluginId)+' <span class="tag bad">错误</span></h3><p>用户 '+esc(who)+' · 插件 ID '+esc(item.pluginId)+' · v'+esc(item.version||'—')+' · '+new Date(item.at).toLocaleString()+'</p><p>'+esc(item.message)+'</p>'+stack+'</div>';
+    $('pluginErrorsList').appendChild(el);
+  });
+}
+async function loadStore(){
+  try{
+    var status=$('storeStatus').value, kind=$('storeKind').value, q=$('storeQuery').value.trim();
+    var qs='?status='+encodeURIComponent(status)+'&kind='+encodeURIComponent(kind)+'&q='+encodeURIComponent(q);
+    var d=await api('/api/admin/store/submissions'+qs);
+    state.store=d.submissions||[]; renderStore();
+  }catch(e){ $('storeList').innerHTML='<p class="muted">'+esc(e.message)+'</p>'; }
+}
+function renderStore(){
+  var list=state.store;
+  $('storeList').innerHTML=list.length?'':'<p class="muted">当前筛选下没有投稿。</p>';
+  list.forEach(function(s){
+    var el=document.createElement('div'); el.className='store-item';
+    var author=(s.author&&s.author.nickname)||'匿名';
+    var official=s.official?'<span class="tag warn">官方</span>':'';
+    var pub=s.status==='approved'?(s.published?'<span class="tag ok">已发布</span>':'<span class="tag warn">待发布</span>'):'';
+    var err=s.publishError?'<div class="muted" style="color:var(--danger);margin-top:4px">'+esc(s.publishError)+'</div>':'';
+    el.innerHTML='<div class="store-item-main"><h3>'+esc(s.name)+' '+statusTag(s.status)+official+pub+'</h3><p>'+kindLabel(s.kind)+' · v'+esc(s.version)+' · 作者 '+esc(author)+' · '+esc(s.authorEmail||'')+' · '+new Date(s.createdAt).toLocaleString()+'</p><p>ID: <span class="code">'+esc(s.itemId)+'</span> · 分类 '+esc(s.category||'其他')+' · '+fmtSize(s.size)+'</p>'+err+'</div><div class="store-item-actions"><button class="ghost" data-detail="'+s.id+'">详情</button>'+(s.status==='pending'?'<button data-review="'+s.id+'">审核</button>':'')+(s.status==='approved'?'<button class="danger" data-hide="'+s.id+'" data-hidden="1">下架</button>':'')+(s.status==='hidden'?'<button class="ghost" data-hide="'+s.id+'" data-hidden="0">重新上架</button>':'')+(s.status==='approved'&&s.publishError?'<button class="ghost" data-retry="'+s.id+'">重试发布</button>':'')+'</div>';
+    $('storeList').appendChild(el);
+  });
+  $('storeList').querySelectorAll('[data-detail]').forEach(function(b){ b.onclick=function(){ openDetail(b.getAttribute('data-detail')); }; });
+  $('storeList').querySelectorAll('[data-review]').forEach(function(b){ b.onclick=function(){ openReview(b.getAttribute('data-review')); }; });
+  $('storeList').querySelectorAll('[data-hide]').forEach(function(b){ b.onclick=function(){ hideItem(b.getAttribute('data-hide'), b.getAttribute('data-hidden')==='1'); }; });
+  $('storeList').querySelectorAll('[data-retry]').forEach(function(b){ b.onclick=function(){ retryItem(b.getAttribute('data-retry')); }; });
+}
+async function openReview(id){
+  try{
+    var d=await api('/api/admin/store/submissions/'+id); var s=d.submission;
+    var cats=(state.summary&&state.summary.categories&&state.summary.categories[s.kind])||[];
+    var opts=cats.map(function(c){ return '<option value="'+esc(c)+'"'+(c===s.category?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
+    var reasons=['功能不完整','权限申请过高','代码混淆或可疑行为','重复或抄袭','描述与功能不符','主题影响正常使用','字体文件损坏或不可用','版权或授权不明','其他'];
+    var rOpts=reasons.map(function(r){ return '<option value="'+esc(r)+'">'+esc(r)+'</option>'; }).join('');
+    var own=state.me && s.author && String(s.author.id)===String(state.me.id);
+    var isSuper=state.info && state.info.role==='super';
+    var canApprove=!own || (isSuper && s.official);
+    var warnings=(s.warnings||[]).map(function(w){ return '<p>• '+esc(w)+'</p>'; }).join('');
+    $('modalContent').innerHTML='<div class="modal-head"><div><h2>审核：'+esc(s.name)+'</h2><p class="sub" style="margin:4px 0 0">'+kindLabel(s.kind)+' · v'+esc(s.version)+' · '+esc(s.authorEmail||'')+'</p></div><button class="ghost" onclick="closeModal()">关闭</button></div>'+
+      '<div class="review-grid"><div class="review-box"><h3>投稿信息</h3><p>'+esc(s.description||'')+'</p><div class="detail-grid"><div><span>ID</span><strong>'+esc(s.itemId)+'</strong></div><div><span>作者</span><strong>'+esc((s.author&&s.author.nickname)||'—')+'</strong></div><div><span>分类</span><strong>'+esc(s.category||'其他')+'</strong></div><div><span>大小</span><strong>'+fmtSize(s.size)+'</strong></div><div><span>SHA-256</span><strong class="code">'+esc(s.sha256)+'</strong></div><div><span>文件</span><strong><a href="/api/admin/store/submissions/'+s.id+'/file" target="_blank">下载检查</a></strong></div></div>'+
+      (s.kind==='plugin'?(s.permissions&&s.permissions.length?'<p>权限：'+s.permissions.map(function(p){return '<span class="tag">'+esc(p)+'</span>';}).join('')+'</p>':'<p>没有申请额外权限。</p>'):s.kind==='font'?'<p>字体格式：'+esc((s.font&&s.font.format)||'未知')+' · '+esc((s.font&&s.font.ext)||'')+'</p>':'')+
+      (s.screenshots&&s.screenshots.length?'<div class="shots">'+s.screenshots.map(function(x){return '<a href="'+esc(x.url)+'" target="_blank"><img src="'+esc(x.url)+'" alt=""></a>';}).join('')+'</div>':'')+
+      (warnings?'<div class="warnbox"><strong>扫描提示</strong>'+warnings+'</div>':'')+
+      '</div><div class="review-form"><div class="review-box"><h3>审核操作</h3>'+
+      (own?'<div class="warnbox">这是你自己的投稿。普通管理员不能审核自己的投稿；超管只有官方包可以自审并标记「官方自审」。</div>':'')+
+      '<label>分类<select id="rvCat">'+opts+'</select></label>'+
+      (isSuper?'<label class="chk"><input type="checkbox" id="rvOfficial" '+(s.official?'checked':'')+'> 设为官方包（只有超管能设置）</label>':'')+
+      '<label>拒绝原因（拒绝必填）<select id="rvReason">'+rOpts+'</select></label>'+
+      '<input id="rvCustom" placeholder="补充说明（可选）">'+
+      '<div class="row"><button id="approveBtn" '+(canApprove?'':'disabled')+'>通过并发布</button><button class="danger" id="rejectBtn">拒绝</button></div>'+
+      '<p class="muted">审核员名称会公开显示在商店。拒绝原因会展示给作者。新版本会替换旧版本，旧版本标记为已被替换。</p>'+
+      '</div></div></div>';
+    $('modal').classList.remove('hidden');
+    $('approveBtn').onclick=function(){ submitReview(s,'approve'); };
+    $('rejectBtn').onclick=function(){ submitReview(s,'reject'); };
+    if($('rvOfficial') && own && isSuper){
+      $('rvOfficial').onchange=function(){ $('approveBtn').disabled=!this.checked; };
+    }
+  }catch(e){ toast(e.message); }
+}
+async function submitReview(s, action){
+  var reason=$('rvReason').value; var custom=$('rvCustom').value.trim();
+  if(action==='reject' && !reason){ toast('请选择拒绝原因'); return; }
+  if(custom) reason=reason+'：'+custom;
+  var body={action:action,reason:reason,category:$('rvCat').value};
+  if($('rvOfficial')) body.official=$('rvOfficial').checked;
+  try{
+    var res=await api('/api/admin/store/submissions/'+s.id+'/review',{method:'POST',body:body});
+    var mail=res&&res.mailQueued?'；通知邮件已排队':'';
+    toast((action==='approve'?'已通过，正在发布':'已拒绝')+mail);
+    closeModal(); await loadStore(); await loadSummary();
+    setTimeout(function(){ loadStore(); },2500);
+  }catch(e){ toast(e.message); }
+}
+async function openDetail(id){
+  try{
+    var d=await api('/api/admin/store/submissions/'+id); var s=d.submission;
+    var audit=(s.audit||[]).map(function(a){ return '<p>'+new Date(a.at).toLocaleString()+' · '+esc(a.action)+' · '+esc(a.actorEmail)+'</p>'; }).join('');
+    $('modalContent').innerHTML='<div class="modal-head"><div><h2>'+esc(s.name)+'</h2><p class="sub" style="margin:4px 0 0">'+statusTag(s.status)+' '+kindLabel(s.kind)+' · v'+esc(s.version)+'</p></div><button class="ghost" onclick="closeModal()">关闭</button></div>'+
+      '<div class="review-box"><p>'+esc(s.description||'')+'</p><div class="detail-grid"><div><span>作者</span><strong>'+esc((s.author&&s.author.nickname)||'—')+'</strong></div><div><span>邮箱</span><strong>'+esc(s.authorEmail||'—')+'</strong></div><div><span>分类</span><strong>'+esc(s.category||'其他')+'</strong></div><div><span>审核员</span><strong>'+esc(s.reviewedByName||'—')+'</strong></div><div><span>官方自审</span><strong>'+(s.selfReview?'是':'否')+'</strong></div><div><span>发布时间</span><strong>'+(s.publishedAt?new Date(s.publishedAt).toLocaleString():'—')+'</strong></div></div>'+
+      (s.publishError?'<div class="warnbox">'+esc(s.publishError)+'</div>':'')+
+      (s.rejectReason?'<div class="warnbox"><strong>拒绝原因</strong><p style="margin:6px 0 0">'+esc(s.rejectReason)+'</p></div>':'')+
+      (s.screenshots&&s.screenshots.length?'<div class="shots">'+s.screenshots.map(function(x){return '<img src="'+esc(x.url)+'" alt="">';}).join('')+'</div>':'')+
+      '<h3 style="margin-top:12px">审核记录</h3>'+(audit||'<p class="muted">暂无记录</p>')+'</div>';
+    $('modal').classList.remove('hidden');
+  }catch(e){ toast(e.message); }
+}
+async function hideItem(id, hidden){ try{ await api('/api/admin/store/submissions/'+id+'/hide',{method:'POST',body:{hidden:hidden}}); toast(hidden?'已下架':'已重新上架'); await loadStore(); await loadSummary(); }catch(e){ toast(e.message); } }
+async function retryItem(id){ try{ await api('/api/admin/store/submissions/'+id+'/retry',{method:'POST'}); toast('已排队重试发布'); setTimeout(loadStore,2500); }catch(e){ toast(e.message); } }
+
+async function loadCategories(){
+  try{ var d=await api('/api/admin/store/categories'); state.categories=d.categories; $('catPlugin').value=(d.categories.plugin||[]).join('\n'); $('catTheme').value=(d.categories.theme||[]).join('\n'); $('catFont').value=(d.categories.font||[]).join('\n'); }catch(e){ toast(e.message); }
+}
+async function saveCategory(kind){
+  var el=kind==='plugin'?$('catPlugin'):kind==='theme'?$('catTheme'):$('catFont');
+  var values=el.value.split('\n').map(function(x){return x.trim();}).filter(Boolean);
+  try{ await api('/api/admin/store/categories',{method:'POST',body:{kind:kind,values:values}}); toast('分类已保存'); await loadSummary(); await loadCategories(); }catch(e){ toast(e.message); }
+}
+
+async function loadSettings(){
+  try{
+    var d=await api('/api/admin/store/settings');
+    $('proxies').value=(d.proxies||[]).join('\n'); $('ghOwner').value=d.github.owner; $('ghRepo').value=d.github.repo; $('ghBranch').value=d.github.branch; $('ghToken').value='';
+    $('storeSettingsMsg').textContent = d.hasToken ? '已配置 GitHub Token' : '未配置 GitHub Token，审核通过后无法自动发布';
+    var a=await api('/api/admin/settings'); $('adminPath').value=a.path;
+  }catch(e){ toast(e.message); }
+}
+async function saveStoreSettings(){
+  var body={proxies:$('proxies').value.split('\n').map(function(x){return x.trim();}).filter(Boolean),github:{owner:$('ghOwner').value.trim(),repo:$('ghRepo').value.trim(),branch:$('ghBranch').value.trim()||'main'}};
+  if($('ghToken').value.trim()) body.github.token=$('ghToken').value.trim();
+  try{ await api('/api/admin/store/settings',{method:'POST',body:body}); toast('商店设置已保存'); $('ghToken').value=''; await loadSettings(); }catch(e){ toast(e.message); }
+}
+async function saveAdminPassword(){ if(!$('curPwd').value){toast('请先填写当前密码');return;} if(($('newPwd').value||'').length<6){toast('新密码至少 6 位');return;} try{ await api('/api/admin/settings',{method:'POST',body:{currentPassword:$('curPwd').value,password:$('newPwd').value}}); toast('密码已修改'); $('curPwd').value='';$('newPwd').value=''; }catch(e){ toast(e.message); } }
+async function saveAdminPath(){ var p=$('adminPath').value.trim(); if(!$('curPwd').value){toast('请先在“当前后台密码”里填密码');return;} if(!p){toast('请填写入口路径');return;} try{ var d=await api('/api/admin/settings',{method:'POST',body:{currentPassword:$('curPwd').value,path:p}}); toast('入口已改为 '+d.path); setTimeout(function(){location.href=d.path},700); }catch(e){ toast(e.message); } }
+
+async function loadUsers(){ try{ var d=await api('/api/admin/users'); renderUsers(d.users||[]); }catch(e){  } }
+function renderUsers(list){
+  $('ucount').textContent=list.length+' 个账号';
+  $('users').innerHTML=list.length?'':'<p class="muted">还没有注册用户。</p>';
+  var isSuper=state.info && state.info.role==='super';
+  list.forEach(function(u){
+    var el=document.createElement('div'); el.className='item';
+    var role=u.role==='super'?'<span class="tag warn">超管</span>':u.role==='admin'?'<span class="tag">管理员</span>':'';
+    var ban=u.banned?'<span class="tag bad">已封禁</span>':'';
+    var canTouch=u.role!=='super' && (isSuper || u.role!=='admin');
+    var ownerBtn=isSuper&&u.role!=='super'?'<button class="ghost" data-owner="'+u.id+'" data-state="'+(u.role==='admin'?'0':'1')+'">'+(u.role==='admin'?'撤销管理员':'设为管理员')+'</button>':'';
+    var banBtn=canTouch?'<button class="ghost" data-ban="'+u.id+'" data-state="'+(u.banned?'0':'1')+'">'+(u.banned?'解封':'封禁')+'</button>':'';
+    var delBtn=canTouch?'<button class="danger" data-deluser="'+u.id+'">删除</button>':'';
+    el.innerHTML='<div><h3>'+esc(u.nickname||'未设置昵称')+' <span class="muted">'+esc(u.email)+'</span>'+role+ban+'</h3><div class="muted">QQ: '+(u.qq?esc(u.qq):'—')+' · 注册 '+new Date(u.createdAt).toLocaleString()+(u.lastLoginAt?' · 最近登录 '+new Date(u.lastLoginAt).toLocaleString():'')+'</div></div><div class="row">'+ownerBtn+banBtn+delBtn+'</div>';
+    $('users').appendChild(el);
+  });
+  $('users').querySelectorAll('[data-owner]').forEach(function(b){ b.onclick=function(){ setOwner(b.getAttribute('data-owner'), b.getAttribute('data-state')==='1'); }; });
+  $('users').querySelectorAll('[data-ban]').forEach(function(b){ b.onclick=function(){ setBan(b.getAttribute('data-ban'), b.getAttribute('data-state')==='1'); }; });
+  $('users').querySelectorAll('[data-deluser]').forEach(function(b){ b.onclick=function(){ delUser(b.getAttribute('data-deluser')); }; });
+}
+async function setOwner(id, owner){ try{ await api('/api/admin/users/'+id,{method:'POST',body:{owner:owner}}); toast(owner?'已设为管理员':'已撤销管理员'); loadUsers(); }catch(e){ toast(e.message); } }
+async function setBan(id, ban){ try{ await api('/api/admin/users/'+id,{method:'POST',body:{banned:ban}}); toast(ban?'已封禁':'已解封'); loadUsers(); }catch(e){ toast(e.message); } }
+async function delUser(id){ if(!confirm('确定删除这个账号？删除后无法恢复。'))return; try{ await api('/api/admin/users/'+id,{method:'DELETE'}); toast('已删除'); loadUsers(); }catch(e){ toast(e.message); } }
+
+$('accountLoginBtn').onclick=accountLogin;
+$('loginPassword').addEventListener('keydown',function(e){ if(e.key==='Enter')accountLogin(); });
+$('adminLoginBtn').onclick=adminLogin;
+$('adminPwd').addEventListener('keydown',function(e){ if(e.key==='Enter')adminLogin(); });
+$('backAccountBtn').onclick=function(){ state.info=null; showAccountStep(); };
+$('logoutBtn').onclick=async function(){ try{ await api('/api/admin/logout',{method:'POST'}); }catch(e){} state.info=null; showAccountStep(); };
+document.querySelectorAll('.nav [data-sec]').forEach(function(b){ b.onclick=function(){ switchSection(b.getAttribute('data-sec')); }; });
+$('saveBtn').onclick=saveAnnouncement; $('cancelBtn').onclick=resetAnnouncement;
+$('storeRefresh').onclick=loadStore; $('storeSearchBtn').onclick=loadStore;
+$('pluginErrorsRefresh').onclick=loadPluginErrors;
+$('pluginErrorsClear').onclick=async function(){ if(!confirm('清空全部插件错误记录？'))return; try{ await api('/api/admin/plugin-errors',{method:'DELETE'}); toast('已清空'); state.pluginErrors=[]; renderPluginErrors(); $('pluginErrorNav').textContent=''; }catch(e){ toast(e.message); } };
+$('storeStatus').onchange=loadStore; $('storeKind').onchange=loadStore;
+$('storeQuery').addEventListener('keydown',function(e){ if(e.key==='Enter')loadStore(); });
+document.querySelectorAll('[data-savecat]').forEach(function(b){ b.onclick=function(){ saveCategory(b.getAttribute('data-savecat')); }; });
+$('saveStoreSettings').onclick=saveStoreSettings; $('savePwd').onclick=saveAdminPassword; $('savePath').onclick=saveAdminPath;
+$('modal').addEventListener('mousedown',function(e){ if(e.target===$('modal'))closeModal(); });
+window.addEventListener('keydown',function(e){ if(e.key==='Escape')closeModal(); });
+boot();
+</script>
+</body></html>

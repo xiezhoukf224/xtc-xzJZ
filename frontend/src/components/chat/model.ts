@@ -7,8 +7,6 @@ function fingerprint(message: ChatMessage) {
   return JSON.stringify([message.id, !!message.self, message.time, message.kind, message.url, message.text]);
 }
 
-// The server keeps a sliding window without message IDs. Retain the existing React
-// keys and object references for matching entries so polling never resets players.
 export function reconcileMessages(previous: KeyedMessage[], incoming: ChatMessage[], allocateKey: () => string): KeyedMessage[] {
   const available = new Map<string, KeyedMessage[]>();
   for (const item of previous) {

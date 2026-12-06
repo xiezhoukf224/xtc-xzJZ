@@ -86,7 +86,6 @@ export default function TileMap({ latitude, longitude, name = '手表位置', ra
       else if (mapElement.current?.requestFullscreen) await mapElement.current.requestFullscreen();
       else setPageFullscreen(true);
     } catch {
-      // iOS and browsers that deny native fullscreen still get the full page.
       if (document.fullscreenElement !== mapElement.current) setPageFullscreen(true);
     } finally { setFullscreenBusy(false); }
   };
@@ -165,8 +164,6 @@ export default function TileMap({ latitude, longitude, name = '手表位置', ra
     const blockPageGesture = (event: TouchEvent) => {
       if (!disabledRef.current) event.preventDefault();
     };
-    // Native non-passive listeners keep the whole drag inside the map. React's
-    // delegated touch listener can remain passive in some mobile browsers.
     element.addEventListener('touchstart', blockPageGesture, { passive: false });
     element.addEventListener('touchmove', blockPageGesture, { passive: false });
     return () => {
@@ -175,14 +172,10 @@ export default function TileMap({ latitude, longitude, name = '手表位置', ra
     };
   }, [pageFullscreen]);
 
-  // Never enumerate a distant future raster at the current scale: a fast 19→3
-  // zoom would otherwise attempt millions of high-resolution offscreen tiles.
   const minimumRaster = Math.max(MIN_MAP_ZOOM, Math.floor(view.zoom) - 1);
   const maximumRaster = Math.min(MAX_MAP_ZOOM, Math.ceil(view.zoom) + 1);
   const desiredZoom = Math.max(minimumRaster, Math.min(maximumRaster, Math.round(motionState.target.zoom)));
   const desiredTiles = useMemo(() => mapTiles(view, size, desiredZoom, layer, retry), [view, size, desiredZoom, layer, retry]);
-  // Retain only the finite tiles from the prior raster. This both keeps a loaded
-  // background during large zooms and avoids enumerating a distant raster level.
   const fallbackTiles = useMemo(() => baseRaster.layer === layer && baseRaster.retry === retry && baseRaster.zoom !== desiredZoom
     ? projectMapTiles(baseRaster.tiles, baseRaster.zoom, view, size) : [], [baseRaster, layer, retry, desiredZoom, view, size]);
   const grids = [{ zoom: desiredZoom, tiles: desiredTiles }, ...(fallbackTiles.length ? [{ zoom: baseRaster.zoom, tiles: fallbackTiles }] : [])];
@@ -225,7 +218,7 @@ export default function TileMap({ latitude, longitude, name = '手表位置', ra
         event.currentTarget.focus({ preventScroll: true });
         motion.stop();
         drag.current = { x: event.clientX, y: event.clientY, view: motion.current, moved: false, pointerId: event.pointerId };
-        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* Pointer may already have ended. */ }
+        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {  }
       }}
       onPointerMove={event => {
         if (disabled || !drag.current || drag.current.pointerId !== event.pointerId) return;

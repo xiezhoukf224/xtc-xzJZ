@@ -1,4 +1,3 @@
-/** DOM client bounds use screen CSS pixels; positioned content uses zoomed layout pixels. */
 export function uiScale() {
   const scale = Number(document.documentElement.style.getPropertyValue('--ui-scale'));
   return Number.isFinite(scale) && scale > 0 ? scale : 1;

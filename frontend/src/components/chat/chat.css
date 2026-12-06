@@ -1,4 +1,3 @@
-/* Chat shares the homepage Material roles and the original JZCatBook font. */
 .chat-page,
 .chat-composer-dialog {
   --chat-canvas: var(--md-surface, var(--surface));
@@ -175,7 +174,6 @@
 .chat-inline-notice > .button { min-height: 44px; padding: 8px 10px; color: inherit; font-size: 14px; }
 .chat-inline-notice.is-error { background: var(--chat-error); color: var(--chat-on-error); }
 
-/* Portaled composers keep the same controls, surface roles and text sizes. */
 .chat-composer-dialog { background: var(--chat-card); }
 .chat-composer-dialog .modal-head p { overflow-wrap: anywhere; }
 .chat-composer-dialog .stack { gap: 20px; }
